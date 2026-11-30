@@ -1,0 +1,425 @@
+"""Render the complete Green Light Funk master. Requires ffmpeg, Pillow and NumPy."""
+import argparse
+import json
+import math
+from functools import lru_cache
+from pathlib import Path
+import re
+import subprocess
+
+import numpy as np
+from PIL import Image, ImageChops, ImageDraw, ImageFont
+
+from green_light_funk_sets import COLORS, burst, foreground, scenery, timed_details
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / 'scripts/assets/green-light-funk'
+PUBLIC = ROOT / 'public/assets/green-light-funk'
+MASTER = SOURCE / 'master.mp3'
+W, H, FPS = 960, 720, 30
+BEAT = 60 / 128
+FONT = Path('/System/Library/Fonts/Supplemental')
+# Scene boundaries follow the vocal pickup, the verse, the bass break and reprise.
+CUTS = [
+    (0, 'ident', 'title', 'GREEN LIGHT FUNK'),
+    (3.56, 'broadcast', 'portrait', 'FRONT-LINE'),
+    (7.5, 'tunnel', 'dance', 'BASS'),
+    (12.68, 'wall', 'trio', 'FRONT-LINE'),
+    (15.9, 'keyboard', 'dance', 'MOVE'),
+    (19.88, 'signals', 'portrait', 'GREEN LIGHT'),
+    (23.5, 'tunnel', 'trio', 'MOVE'),
+    (27.82, 'shop', 'portrait', 'SHIP IT'),
+    (31.7, 'disco', 'dance', 'GROOVE'),
+    (34.16, 'keyboard', 'portrait', 'KEYS'),
+    (37.72, 'broadcast', 'portrait', 'LIVE'),
+    (41.46, 'merge', 'trio', 'MERGE'),
+    (45.08, 'server', 'portrait', 'ONE TEAM'),
+    (49.48, 'signals', 'trio', 'GREEN LIGHT'),
+    (52.7, 'wall', 'portrait', 'MOVE'),
+    (57.58, 'shop', 'portrait', 'SHIP IT'),
+    (60.7, 'disco', 'dance', 'BASS'),
+    (64.18, 'signals', 'portrait', 'GO!'),
+    (68.6, 'speaker', 'trio', 'BASS UP'),
+    (72.14, 'merge', 'portrait', 'MOVE'),
+    (76, 'server', 'portrait', 'SHIP IT'),
+    (79.5, 'keyboard', 'dance', 'GROOVE'),
+    (83.34, 'broadcast', 'trio', 'FRONT-LINE'),
+    (85.6, 'disco', 'dance', 'GROOVE'),
+    (89.7, 'ident', 'title', 'GREEN LIGHT FUNK'),
+]
+phrases = json.loads((SOURCE / 'phrases.json').read_text())
+for phrase in phrases:
+    if len(phrase)>2 and phrase[0][0]=='Front' and phrase[1][0]=='line,':
+        phrase[:2]=[['Frontline,',phrase[0][1],phrase[1][2]]]
+words = [word for phrase in phrases for word in phrase]
+VOWELS = {
+    'frontline':'ao', 'front':'a', 'line':'a', 'frontie':'ae', 'green':'e',
+    'light':'a', 'go':'o', 'bass':'e', 'up':'a', 'whoa':'o', 'make':'e',
+    'the':'a', 'whole':'o', 'room':'o', 'move':'o', 'code':'o', 'it':'e',
+    'ship':'e', 'find':'a', 'groove':'o', 'on':'a', 'keys':'e', 'paws':'o',
+    'beat':'e', 'goes':'o', 'live':'a', 'feel':'e', 'heat':'e', 'merge':'a',
+    'that':'a', 'branch':'a', 'let':'e', 'roll':'o', 'one':'a', 'team':'e',
+    'pulse':'a', 'control':'ao', 'drop':'a', 'clap':'a', 'two':'o', 'times':'a',
+}
+
+@lru_cache(maxsize=32)
+def face(size, mono=False):
+    return ImageFont.truetype(str(FONT / ('Courier New Bold.ttf' if mono else 'Impact.ttf')), size)
+
+def text(draw, xy, label, size, color, outline=None, stroke=0, anchor='mm', mono=False):
+    draw.text(xy, label, font=face(size, mono), fill=color, anchor=anchor,
+              stroke_width=stroke, stroke_fill=outline)
+
+@lru_cache(maxsize=12)
+def scanlines():
+    im=Image.new('RGBA',(W,H))
+    d=ImageDraw.Draw(im)
+    for y in range(0,H,4): d.line((0,y,W,y),fill=(14,4,36,26))
+    d.rectangle((6,6,W-7,H-7),outline=(32,8,50,165),width=10)
+    return im
+
+def place(frame, asset, center, top, height, angle=0, shadow=False):
+    width=round(asset.width*height/asset.height)
+    sprite=asset.resize((width,height),Image.Resampling.BILINEAR)
+    if angle:
+        sprite=sprite.rotate(angle,resample=Image.Resampling.BILINEAR,expand=True)
+    x=round(center-sprite.width/2); y=round(top-(sprite.height-height)/2)
+    if shadow:
+        offset=Image.new('RGBA',sprite.size,'#210c42')
+        offset.putalpha(sprite.getchannel('A').point(lambda a: round(a*.72)))
+        frame.alpha_composite(offset,(x+11,y+10))
+    frame.alpha_composite(sprite,(x,y))
+
+def mouth_cel(base, x, y, shape, scale=1):
+    if shape=='closed':
+        return base
+    width,height={'a':(53,38),'e':(57,22),'o':(33,38),'small':(38,16)}[shape]
+    width*=scale; height*=scale
+    layer=Image.new('RGBA',base.size)
+    d=ImageDraw.Draw(layer)
+    d.ellipse((x-width/2-2,y-height/2-2,x+width/2+2,y+height/2+2),fill='#27172c')
+    d.ellipse((x-width/2,y-height/2,x+width/2,y+height/2),fill='#100713')
+    d.ellipse((x-width*.30,y+height*.14,x+width*.30,y+height*.42),fill='#ad4566')
+    if shape!='o':
+        d.rounded_rectangle((x-width*.32,y-height*.37,x+width*.32,y-height*.19),radius=3,fill='#e8caaf')
+    return Image.alpha_composite(base,layer)
+
+
+def load_lead():
+    lead=Image.open(SOURCE/'lead.png').convert('RGBA')
+    return {shape: mouth_cel(lead,546,615,shape) for shape in ('closed','a','e','o','small')}
+
+
+class Dancer:
+    def __init__(self, costume, mouth):
+        source=Image.open(SOURCE/f'dancer-{costume}.png').convert('RGBA')
+        joints=json.loads((SOURCE/f'{costume}-rig.json').read_text())
+        self.layers={}
+        self.costume=costume
+        masks={}
+        for name,(polygon,_) in joints.items():
+            mask=Image.new('L',source.size)
+            ImageDraw.Draw(mask).polygon([tuple(point) for point in polygon],fill=255)
+            masks[name]=mask
+        paw_mask=ImageChops.lighter(masks['left paw'],masks['right paw'])
+        for name,(_,pivot) in joints.items():
+            mask=masks[name]
+            if name.endswith('leg'):
+                mask=ImageChops.subtract(mask,paw_mask)
+            art=source.copy()
+            art.putalpha(ImageChops.multiply(source.getchannel('A'),mask))
+            bounds=art.getbbox()
+            variants={'closed':art}
+            if name=='head':
+                variants.update({p:mouth_cel(art,*mouth,p,scale=.65) for p in ('a','e','o','small')})
+            self.layers[name]=(pivot,bounds,{k:v.crop(bounds) for k,v in variants.items()})
+        self.cache={}
+
+    def draw_part(self, frame, name, center, top, scale, angle, dx=0, dy=0, shape='closed'):
+        pivot,bounds,variants=self.layers[name]
+        angle=round(angle)
+        key=(name,round(scale,4),angle,shape)
+        if key not in self.cache:
+            sprite=variants[shape]
+            px,py=pivot[0]-bounds[0],pivot[1]-bounds[1]
+            # Pad equally around the joint so rotation leaves the joint anchored.
+            rx=max(px,sprite.width-px); ry=max(py,sprite.height-py)
+            canvas=Image.new('RGBA',(rx*2,ry*2))
+            canvas.paste(sprite,(rx-px,ry-py))
+            canvas=canvas.resize((round(canvas.width*scale),round(canvas.height*scale)),Image.Resampling.BILINEAR)
+            if angle:
+                canvas=canvas.rotate(angle,resample=Image.Resampling.BILINEAR,expand=True)
+            self.cache[key]=canvas
+        canvas=self.cache[key]
+        x=center+(pivot[0]-512)*scale+dx
+        y=top+pivot[1]*scale+dy
+        frame.alpha_composite(canvas,(round(x-canvas.width/2),round(y-canvas.height/2)))
+
+    def perform(self,frame,x,floor,height,phase,shape='closed',step='bounce',accent=0):
+        scale=height/1536
+        top=floor-height
+        sway=math.sin(phase)
+        back=math.cos(phase)
+        chest=sway*(30 if step=='slide' else 17)*scale
+        dip=(1-abs(sway))*(33 if step=='bounce' else 17)*scale
+        hop=max(0,math.sin(phase*2))*(28 if step=='jump' else 0)*scale
+        top-=hop
+        for side,sign in [('left',-1),('right',1)]:
+            lift=max(0,sign*back)*(40 if step in ("slide","jump") else 24)*scale
+            self.draw_part(frame,side+' shoe',x,top,scale,sign*4*back,dy=-lift)
+            self.draw_part(frame,side+' leg',x,top,scale,sign*1.1*sway,dx=chest*.20,dy=-lift*.56)
+        for side,sign in [('left',-1),('right',1)]:
+            if step=='jab':
+                angle=sign*(6+28*max(0,sway*sign))+8*back
+            elif step=='slide':
+                angle=sign*5+19*sway
+            elif step=='jump':
+                angle=sign*(10+20*max(0,back))+sway*10
+            else:
+                angle=sway*10+sign*(9+19*back)
+            angle+=sign*5*accent
+            joint=self.layers[side+' sleeve'][0]
+            wrist=self.layers[side+' paw'][0]
+            r=math.radians(angle)
+            vx=wrist[0]-joint[0]; vy=wrist[1]-joint[1]
+            dx=(math.cos(r)*vx+math.sin(r)*vy-vx)*scale
+            dy=(-math.sin(r)*vx+math.cos(r)*vy-vy)*scale
+            self.draw_part(frame,side+' paw',x,top,scale,angle+sign*sway*12,dx=chest+dx,dy=dip+dy)
+            self.draw_part(frame,side+' sleeve',x,top,scale,angle,dx=chest,dy=dip)
+        self.draw_part(frame,'torso',x,top,scale,-2*sway,dx=chest,dy=dip)
+        self.draw_part(frame,'head',x,top,scale,6*sway,dx=chest*1.22,dy=dip,shape=shape)
+
+
+def vocal_levels(path, frames):
+    raw=subprocess.check_output(['ffmpeg','-v','error','-i',str(path),'-ac','1','-ar','12000','-f','f32le','-'])
+    samples=np.frombuffer(raw,dtype='<f4')
+    levels=[]
+    for frame in range(frames):
+        start=max(0,400*frame-90); stop=400*frame+460
+        levels.append(float(np.sqrt(np.mean(np.square(samples[start:stop])))))
+    return levels
+
+def lips(t, levels):
+    active=next(((w,a,b) for w,a,b in words if a-.045<=t<b+.025),None)
+    level=levels[min(len(levels)-1,round(t*FPS))]
+    if active is None or level<.019: return 'closed'
+    w,a,b=active
+    w=re.sub('[^a-z]','',w.lower())
+    fraction=max(0,min(.999,(t-a)/max(.06,b-a)))
+    # Labial attacks and closures read strongly even in a small cel.
+    if (w.startswith(('b','m','p')) and fraction<.15) or (w.endswith(('m','p')) and fraction>.80):
+        return 'closed'
+    if level<.041: return 'small'
+    shapes=VOWELS.get(w,'a')
+    return shapes[int(fraction*len(shapes))]
+
+def lyric_overlay(frame, phrase, t, accent, ink, kind):
+    d=ImageDraw.Draw(frame)
+    split=next((i for i in range(3,len(phrase)-2) if phrase[i-1][0].endswith(',')),len(phrase)//2)
+    rows=[phrase] if len(phrase)<=5 else [phrase[:split],phrase[split:]]
+    active_index=0
+    for row_i,row in enumerate(rows):
+        if not row or t<row[0][1]-.10:
+            continue
+        labels=[w.upper().replace('FRONTLINE','FRONT-LINE') for w,_,_ in row]
+        single=len(phrase)==1
+        size=140 if single else 76 if len(rows)==1 else 64
+        while sum(face(size).getlength(w)+19 for w in labels)>W-100:
+            size-=1
+        widths=[face(size).getlength(w)+19 for w in labels]
+        x=(W-sum(widths))/2
+        y=600 if single else 618 if len(rows)==1 else 553+row_i*71
+        if kind in ('broadcast','server'):
+            d.polygon([(x-26,y-28),(W-x+28,y-36),(W-x+11,y+34),(x-34,y+33)],
+                      fill='#101626',outline='#e2dce8',width=2)
+        for (_,start,stop),label,width in zip(row,labels,widths):
+            if t>=start-.10:
+                progress=max(0,min(1,(t-start)/.24))
+                current=start-.055<=t<stop+.06
+                kick=math.sin(math.pi*progress)*(12 if current else 0)
+                color=('#c8ff23','#ff74d2','#75fcff','#fff680')[active_index%4] if current else '#f7ecdb'
+                rise=min(31,max(0,(start-t)*250))
+                if current:
+                    if label.strip('!,') in ('GO','HEY','MOVE','BASS'):
+                        burst(d,x+width/2,y+5,35+width*.24,'#fee154','#241333',progress*.5)
+                    else:
+                        d.polygon([(x-8,y+24),(x+width-9,y+19),(x+width-15,y+29),(x-5,y+35)],fill=accent)
+                text(d,(x+width/2+5,y+8+rise),label,round(size+kick),ink,'#190928',8)
+                text(d,(x+width/2,y+rise),label,round(size+kick),color,'#190928',4)
+            x+=width
+            active_index+=1
+
+
+def bass_levels(path, frames):
+    raw=subprocess.check_output(['ffmpeg','-v','error','-i',str(path),'-af',
+                                 'highpass=f=35,lowpass=f=135','-ac','1','-ar','3000','-f','f32le','-'])
+    samples=np.frombuffer(raw,dtype='<f4')
+    rms=np.array([np.sqrt(np.mean(np.square(samples[max(0,i*100-40):i*100+100])))
+                  for i in range(frames)])
+    floor,peak=np.percentile(rms,[25,95])
+    return np.clip((rms-floor)/max(peak-floor,.01),0,1)
+
+
+def beat_color(set_art, index, rhythm, bass):
+    bar_beat=int(rhythm)
+    phase=rhythm-bar_beat
+    emphasis=(1-phase)**1.35
+    red,green,blue=set_art.split()
+    hues=((green,blue,red),(blue,red,green),(red,blue,green),(blue,green,red))
+    recolored=Image.merge('RGB',hues[(bar_beat//2+index)%len(hues)])
+    finale=index in (13,16,17,18,19,21,22)
+    amount=(.54 if finale else .38)*emphasis+(.26 if finale else .18)*bass
+    return Image.blend(set_art,recolored,amount)
+
+
+IDENT_PERIOD = 8 * BEAT
+
+
+def loop_ident(t, poses, dancers):
+    # Evaluate the same motion on both sides of the wrap, including the frame at zero.
+    turn = math.tau * (t % IDENT_PERIOD) / IDENT_PERIOD
+    swing = math.sin(turn)
+    music_phase = 8 * turn
+    pulse = (1 + math.cos(music_phase)) / 2
+    set_art = Image.new('RGB',(W,H),'#e62788')
+    d = ImageDraw.Draw(set_art)
+    for i in range(-4,10):
+        x=i*150+44*swing
+        d.polygon([(x,0),(x+57,0),(x+441,H),(x+365,H)],fill='#4b1265')
+    colors = ('#fdf299', '#caff35', '#88fcff', '#fc9ace')
+    for i in range(6):
+        x = (W * i / 6 + W * turn / math.tau) % W
+        y = 93 + 35 * math.sin(turn * 2 + i)
+        for offset in (-W, 0, W):
+            burst(d, x + offset, y, 35 + 17 * pulse, colors[i % 4], '#331649', turn + i)
+    for i in range(9):
+        x = 70 + 102 * i
+        height = 28 + 40 * abs(math.sin(turn * 4 + i * .79))
+        d.rectangle((x, 686-height, x+67, 686), fill=colors[i % 4], outline='#331649', width=4)
+    layer = Image.new('RGBA',(W,H))
+    dancers[0].perform(layer,175+31*swing,629,412,turn*4,'closed','jab',pulse)
+    dancers[1].perform(layer,790-30*swing,608,390,turn*4+math.pi,'closed','slide',pulse)
+    place(layer,poses['closed'],480+32*swing,40-27*pulse,745,-4*swing,True)
+    d = ImageDraw.Draw(layer)
+    title_y = 572 + 35 * math.sin(turn+.8) - pulse*13
+    color = (round(218+31*swing),round(210+40*pulse),round(147+37*math.cos(turn*2)))
+    text(d,(480-41*swing,title_y+7),'GREEN LIGHT FUNK',86,'#36103c','#36103c',8)
+    text(d,(480-41*swing,title_y),'GREEN LIGHT FUNK',86,color,'#36103c',5)
+    text(d,(480-28*swing,title_y+62),'F R O N T - L I N E',23,'#fff2c7','#331649',3,mono=True)
+    set_art.paste(layer,(0,0),layer)
+    set_art.paste(scanlines(),(0,0),scanlines())
+    return set_art
+
+
+def frame_at(t, poses, dancers, levels, beats, duration):
+    index=next(i for i in range(len(CUTS)-1,-1,-1) if CUTS[i][0]<=t)
+    started,kind,mode,label=CUTS[index]
+    if mode=='title':
+        return loop_ident(t if index==0 else t-duration,poses,dancers)
+    rhythm=t/BEAT
+    swing=math.sin(math.pi*rhythm)
+    pulse=(1+math.cos(math.tau*rhythm))/2
+    bass=float(beats[min(len(beats)-1,round(t*FPS))])
+    set_art=scenery(kind,rhythm,bass,text)
+    timed_details(set_art,index,t-started,rhythm,bass,text)
+    set_art=beat_color(set_art,index,rhythm,bass)
+    frame=Image.new('RGBA',(W,H))
+    _,dark,accent,ink=COLORS[kind]
+    shape=lips(t,levels)
+    mouth=poses[shape]
+    d=ImageDraw.Draw(frame)
+    if mode=='portrait':
+        side=-1 if index in (1,9,10,14,19) else 1
+        center=480+side*(135 if kind=='shop' else 97)
+        local=t-started
+        # A quick studio push on the first beat and a second framing on the late refrain.
+        close=1 if index in (5,10,17,20) else 0
+        height=round(844+close*155+30*bass+23*pulse)
+        tilt=(3.1 if index%2 else -3.1)*swing
+        if kind=='broadcast':
+            place(frame,poses['closed'],790 if side<0 else 158,212,470,-tilt,True)
+        place(frame,mouth,center+22*swing,18-10*pulse+close*-23,height,tilt,True)
+        if kind=='signals':
+            d=ImageDraw.Draw(frame)
+            x=120 if side>0 else 820
+            y=433+21*math.sin(local*5)
+            burst(d,x,y,99,accent,ink,.2*rhythm)
+            text(d,(x,y),label if label=='GO!' else 'GO!',61,dark,ink,2)
+    elif mode=='trio':
+        for i,dancer in enumerate(dancers):
+            side=2*i-1
+            choreography=('jab','slide','jump')[(index+i)%3]
+            x=480+side*(304+24*math.sin(rhythm*.87+i))
+            dancer.perform(frame,x,696,579,math.pi*rhythm+side*1.5,
+                           shape if index in (11,18) else 'closed',choreography,bass)
+        place(frame,mouth,480-24*swing,26-18*pulse,810+round(22*bass),2.6*swing,True)
+    else:
+        choreography={'disco':'jump','keyboard':'slide','tunnel':'jab'}.get(kind,'bounce')
+        for i,dancer in enumerate(dancers):
+            phase=math.pi*rhythm+math.pi*i+started
+            x=480+(2*i-1)*205+52*math.sin(phase/2)
+            floor=681 if i==0 else 647
+            d.ellipse((x-110,floor-8,x+110,floor+10),fill='#231136')
+            dancer.perform(frame,x,floor,576 if i==0 else 535,phase,shape,choreography,bass)
+    foreground(frame,kind,rhythm,bass,text)
+    active=next((phrase for phrase in phrases if phrase[0][1]-.1<=t<=phrase[-1][2]+.16),None)
+    if active:
+        lyric_overlay(frame,active,t,accent,ink,kind)
+    if t-started<.12:
+        d=ImageDraw.Draw(frame)
+        x=round((t-started)*11200)-140
+        if index%3==0:
+            d.rectangle((x,0,x+40,H),fill=accent)
+            d.rectangle((x-56,0,x-45,H),fill=ink)
+        elif index%3==1:
+            d.polygon([(x,0),(x+75,0),(x-122,H),(x-197,H)],fill=accent)
+    set_art.paste(frame,(0,0),frame)
+    set_art.paste(scanlines(),(0,0),scanlines())
+    return set_art
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--vocals',type=Path,help='Recompute the vocal envelope from an aligned stem')
+    parser.add_argument('--preview',type=Path)
+    parser.add_argument('--standby',action='store_true')
+    args=parser.parse_args()
+    poses=load_lead()
+    dancers=[Dancer('lime',(509,375)),Dancer('pink',(515,384))]
+    if args.standby:
+        output=PUBLIC/'standby.mp4'
+        with subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24',
+                               '-s',f'{W}x{H}','-r','24','-i','-','-vf','scale=640:480',
+                               '-c:v','libx264','-preset','veryfast','-crf','24','-pix_fmt','yuv420p',
+                               '-movflags','+faststart',str(output)],stdin=subprocess.PIPE) as encoder:
+            for i in range(round(IDENT_PERIOD*24)):
+                encoder.stdin.write(loop_ident(i/24,poses,dancers).tobytes())
+            encoder.stdin.close()
+            if encoder.wait(): raise SystemExit('Standby animation encoding failed')
+        return
+    duration=float(subprocess.check_output([
+        'ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',str(MASTER),
+    ]))
+    frames=math.ceil(duration*FPS)
+    levels=(vocal_levels(args.vocals,frames) if args.vocals else
+            json.loads((SOURCE/'vocal-levels.json').read_text()))
+    beats=bass_levels(MASTER,frames)
+    if args.preview:
+        args.preview.mkdir(parents=True,exist_ok=True)
+        for t in (1,4,9,13,18.95,20.55,24,29,33,36,43,47,51,55,59,62,65.8,69,73.64,77,81,84,87,91.9):
+            frame_at(t,poses,dancers,levels,beats,duration).save(args.preview/f'frame-{t:05.2f}.jpg')
+        return
+    output=PUBLIC/'green-light-funk.mp4'
+    staging=output.with_suffix('.rendering.mp4')
+    command=['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}',
+             '-r',str(FPS),'-i','-','-i',str(MASTER),'-map','0:v','-map','1:a','-c:v','libx264',
+             '-preset','veryfast','-crf','19','-pix_fmt','yuv420p','-c:a','aac','-b:a','256k',
+             '-movflags','+faststart',str(staging)]
+    with subprocess.Popen(command,stdin=subprocess.PIPE) as encoder:
+        for frame in range(frames):
+            encoder.stdin.write(frame_at(frame/FPS,poses,dancers,levels,beats,duration).tobytes())
+        encoder.stdin.close()
+        if encoder.wait(): raise SystemExit('Video encoding failed')
+    staging.replace(output)
+
+if __name__=='__main__':
+    main()

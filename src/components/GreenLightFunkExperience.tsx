@@ -1,0 +1,115 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import styles from './GreenLightFunkExperience.module.css';
+
+function formatTime(seconds: number) {
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
+
+export function GreenLightFunkExperience() {
+  const video = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [showStandby, setShowStandby] = useState(true);
+  const [muted, setMuted] = useState(false);
+  const [time, setTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    const player = video.current;
+    if (!player) return;
+    void player.play().catch(() => {
+      // If the browser requires a gesture, leave the play button available.
+    });
+  }, []);
+
+  async function togglePlayback() {
+    const player = video.current;
+    if (!player) return;
+    if (!player.paused) {
+      player.pause();
+      return;
+    }
+    try {
+      await player.play();
+      setMessage('');
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        setMessage('No se pudo reproducir el vídeo.');
+      }
+    }
+  }
+
+  return (
+    <main className={styles.stage}>
+      <div className={styles.deck}>
+        <div className={styles.monitor} onClick={() => void togglePlayback()}>
+          <video
+            ref={video}
+            aria-label="Front-Line: Green Light Funk music video"
+            className={styles.video}
+            src="/assets/green-light-funk/green-light-funk.mp4?v=loop-final"
+            poster="/assets/green-light-funk/poster.webp"
+            preload="metadata"
+            playsInline
+            disablePictureInPicture
+            loop
+            onPlay={() => { setPlaying(true); setShowStandby(false); }}
+            onPause={() => setPlaying(false)}
+            onTimeUpdate={({ currentTarget }) => setTime(currentTarget.currentTime)}
+            onLoadedMetadata={({ currentTarget }) => setDuration(currentTarget.duration)}
+            onVolumeChange={({ currentTarget }) => setMuted(currentTarget.muted)}
+            onError={() => setMessage('No se pudo cargar el videoclip.')}
+          />
+          {showStandby && (
+            <video
+              className={styles.standby}
+              src="/assets/green-light-funk/standby.mp4?v=loop-final"
+              poster="/assets/green-light-funk/poster.webp"
+              muted
+              autoPlay
+              loop
+              playsInline
+              aria-hidden="true"
+              disablePictureInPicture
+            />
+          )}
+          {!playing && (
+            <button type="button" className={styles.bigPlay} aria-label={muted ? "Reproducir videoclip" : "Reproducir con sonido"}
+              onClick={(event) => { event.stopPropagation(); void togglePlayback(); }}>
+              <span aria-hidden="true">▶</span>
+            </button>
+          )}
+        </div>
+
+        <div className={styles.controls} role="group" aria-label="Controles del videoclip">
+          <span className={styles.channel} aria-hidden="true"><i data-live={playing} /> CH 03</span>
+          <button type="button" onClick={() => void togglePlayback()} aria-label={playing ? 'Pausar' : 'Reproducir'}>
+            <span aria-hidden="true">{playing ? 'Ⅱ' : '▶'}</span>
+          </button>
+          <input
+            type="range" min="0" max={duration || 1} step="0.05" value={time}
+            aria-label="Posición de reproducción" aria-valuetext={formatTime(time)}
+            disabled={!duration}
+            style={{ backgroundSize: `${duration ? time / duration * 100 : 0}% 100%` }}
+            onChange={(event) => {
+              if (!video.current) return;
+              const next = Number(event.currentTarget.value);
+              setShowStandby(false);
+              video.current.currentTime = next;
+              setTime(next);
+            }}
+          />
+          <span className={styles.time} aria-hidden="true">{formatTime(time)} / {formatTime(duration)}</span>
+          <button type="button" aria-label={muted ? 'Activar sonido' : 'Silenciar'}
+            aria-pressed={muted} onClick={() => { if (video.current) video.current.muted = !video.current.muted; }}>
+            <span aria-hidden="true">{muted ? '♩×' : '♫'}</span>
+          </button>
+        </div>
+        {message && <p className={styles.message} role="status">{message}</p>}
+      </div>
+    </main>
+  );
+}

@@ -18,11 +18,12 @@ import { JazzExperience } from '@/components/JazzExperience';
 import { WinterExperience } from '@/components/WinterExperience';
 import { AnimeExperience } from '@/components/AnimeExperience';
 import { WannabeLyricsOverlay } from '@/components/WannabeLyricsOverlay';
+import { GreenLightFunkExperience } from '@/components/GreenLightFunkExperience';
 import { SongSelector } from '@/components/SongSelector';
 
 export default function FantasiaPage() {
   const { config, loading, error } = useMeetingConfig();
-  const sharedAudioUrl = config?.id === 'jazz' || config?.id === 'winter' || config?.id === 'anime' ? '' : config?.assets.audio || '';
+  const sharedAudioUrl = config?.id === 'jazz' || config?.id === 'winter' || config?.id === 'anime' || config?.id === 'funk' ? '' : config?.assets.audio || '';
   const { audioData, setVolume, currentVolume, play } = useAudioAnalyzer(sharedAudioUrl, 0.05);
   const [configKey, setConfigKey] = useState(0);
   const [userInteracted, setUserInteracted] = useState(false);
@@ -34,7 +35,7 @@ export default function FantasiaPage() {
   // Detectar cualquier interacción del usuario y usar el hook correctamente
   useEffect(() => {
     const handleInteraction = async () => {
-      if (!userInteracted && config && play && config.id !== 'medieval' && config.id !== 'campfire' && config.id !== 'jazz' && config.id !== 'winter' && config.id !== 'anime' && !isWannabe) {
+      if (!userInteracted && config && play && config.id !== 'medieval' && config.id !== 'campfire' && config.id !== 'jazz' && config.id !== 'winter' && config.id !== 'anime' && config.id !== 'funk' && !isWannabe) {
         setUserInteracted(true);
         
         // Usar el hook de audio que tiene el analizador
@@ -80,6 +81,10 @@ export default function FantasiaPage() {
 
   if (!config) {
     return <SongSelector />;
+  }
+
+  if (config.id === 'funk') {
+    return <GreenLightFunkExperience />;
   }
 
   if (config.id === 'medieval') {

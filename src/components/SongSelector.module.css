@@ -231,6 +231,20 @@
   text-shadow: 0 2px 3px #071330, 0 0 15px #15628a;
 }
 
+.funkCard .art::before { content: none; }
+.funkCard .art::after { border-left-color: #dbff45; }
+.funkCard .coverImage,
+.funkCard:hover .coverImage { filter: none; }
+.funkCard .artShade {
+  background: linear-gradient(90deg, #1a0934c9, #2510425c 43%, transparent 70%);
+}
+.funkCard .songName {
+  right: 41%;
+  color: #e8ff68;
+  letter-spacing: -.025em;
+  text-shadow: 2px 3px #421948, 0 0 14px #250e32;
+}
+
 .wannabeCard .coverImage { object-position: center 48%; }
 .jazzCard .coverImage { filter: saturate(.82) contrast(1.12) brightness(.9); }
 .jazzCard:hover .coverImage { filter: saturate(.94) contrast(1.1) brightness(.98); }

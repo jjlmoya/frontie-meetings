@@ -6,7 +6,8 @@ import type { MeetingConfig } from '@/types';
 
 export const useQueryConfig = (): MeetingConfig | null => {
   const searchParams = useSearchParams();
-  const configParam = searchParams.get('config');
+  const requestedConfig = searchParams.get('config');
+  const configParam = requestedConfig === 'green-light-funk' ? 'funk' : requestedConfig;
 
   if (!configParam) return null;
 

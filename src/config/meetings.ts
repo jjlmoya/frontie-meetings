@@ -3,6 +3,20 @@ import { ANIME_AUDIO, ANIME_TITLE } from '@/data/animeOpening';
 
 export const MEETINGS_CONFIG: readonly MeetingConfig[] = [
   {
+    id: 'funk',
+    name: 'Front-Line: Green Light Funk',
+    type: 'creative',
+    schedule: [],
+    assets: { video: '/assets/green-light-funk/green-light-funk.mp4', audio: '' },
+    style: {
+      fontFamily: 'var(--font-bungee)',
+      fallbackFont: 'Impact, sans-serif',
+      primaryColor: '#ADFF34',
+      backgroundColor: '#100B19',
+      textAnimation: 'funky-chaos',
+    },
+  },
+  {
     id: 'anime',
     name: ANIME_TITLE,
     type: 'creative',

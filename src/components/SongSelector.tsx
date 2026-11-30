@@ -48,7 +48,7 @@ export function SongSelector() {
       <section className={styles.grid} aria-label="Songs">
         {MEETINGS_CONFIG.map((song, index) => (
           <Link
-            className={`${styles.card} ${song.id === 'wannabe' ? styles.wannabeCard : ''} ${song.id === 'jazz' ? styles.jazzCard : ''} ${song.id === 'winter' ? styles.winterCard : ''} ${song.id === 'anime' ? styles.animeCard : ''}`}
+            className={`${styles.card} ${song.id === 'wannabe' ? styles.wannabeCard : ''} ${song.id === 'jazz' ? styles.jazzCard : ''} ${song.id === 'winter' ? styles.winterCard : ''} ${song.id === 'anime' ? styles.animeCard : ''} ${song.id === 'funk' ? styles.funkCard : ''}`}
             href={`/?config=${encodeURIComponent(song.id)}`}
             key={song.id}
             style={{
@@ -62,7 +62,7 @@ export function SongSelector() {
                 className={styles.coverImage}
                 src={song.id === 'jazz'
                   ? '/assets/jazz/layers/jazz-banner.webp'
-                  : `/assets/covers-art/${song.id === 'anime' ? 'anime-kamehameha' : song.id}.webp`}
+                  : `/assets/covers-art/${song.id === 'anime' ? 'anime-kamehameha' : song.id === 'funk' ? 'green-light-funk' : song.id}.webp`}
                 alt=""
                 fill
                 sizes="(max-width: 720px) 94vw, (max-width: 1200px) 46vw, 44vw"

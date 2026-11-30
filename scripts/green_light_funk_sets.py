@@ -1,0 +1,321 @@
+"""Animated sets, props and TV graphics for the Green Light Funk master."""
+import math
+
+from PIL import Image, ImageDraw
+
+W, H = 960, 720
+TAU = math.tau
+COLORS = {
+    'ident': ('#ff087b', '#4b1265', '#ffed91', '#211031'),
+    'broadcast': ('#212461', '#0d1234', '#61ffe6', '#15182d'),
+    'tunnel': ('#093cc4', '#1d1062', '#8affcb', '#10123f'),
+    'wall': ('#dd204c', '#741245', '#ffe84d', '#35113b'),
+    'keyboard': ('#ff8745', '#8e2857', '#fff2b0', '#241333'),
+    'signals': ('#1b582a', '#102f34', '#caff27', '#181828'),
+    'shop': ('#5c248f', '#240d61', '#fdf9a6', '#1e1231'),
+    'disco': ('#c83874', '#3c094f', '#ffe79e', '#2f1237'),
+    'merge': ('#00695f', '#11343c', '#b5ff16', '#16183c'),
+    'server': ('#111c42', '#211834', '#68fdda', '#0a101a'),
+    'speaker': ('#d941f2', '#521886', '#faff48', '#200e36'),
+}
+
+
+def box(draw, bounds, fill, border, radius=8, width=3):
+    draw.rounded_rectangle(bounds, radius, fill=fill, outline=border, width=width)
+
+
+def burst(draw, x, y, radius, outer, inner, rotation=0):
+    points = []
+    for tooth in range(24):
+        angle = TAU * tooth / 24 + rotation
+        r = radius * (1 if tooth % 2 == 0 else .70)
+        points.append((x + math.cos(angle)*r, y + math.sin(angle)*r))
+    draw.polygon(points, fill=outer, outline=inner, width=4)
+
+
+def terminal(draw, x, y, size, accent, screen='#102524', line='>_',
+             text=None, tick=0):
+    w, h = size, size*.67
+    box(draw,(x,y,x+w,y+h),'#d0baa2','#281735',max(3,round(w*.065)))
+    box(draw,(x+w*.08,y+h*.09,x+w*.89,y+h*.77),screen,'#53464b',5)
+    for i in range(4):
+        draw.line((x+w*.14,y+h*(.19+i*.12),x+w*.83,y+h*(.19+i*.12)),fill='#213940')
+    if text:
+        text(draw,(x+w*.475,y+h*.44),line,max(10,round(w*.16)),accent,mono=True)
+    lamp = accent if int(tick*2) % 4 != 0 else '#65786d'
+    draw.ellipse((x+w*.81,y+h*.84,x+w*.86,y+h*.91),fill=lamp)
+    draw.polygon([(x+w*.38,y+h),(x+w*.61,y+h),(x+w*.69,y+h+9),(x+w*.31,y+h+9)],
+                 fill='#9a8588',outline='#281735')
+
+
+def equalizer(draw,x,y,w,h,t,count,accent,base):
+    for i in range(count):
+        energy=.18+.80*abs(math.sin(i*1.52+t*(3+i%3)*1.5))
+        n=round(energy*10)
+        for j in range(10):
+            x0=x+i*w/count
+            y0=y+h-(j+1)*h/10
+            draw.rectangle((x0,y0,x0+w/count-4,y0+h/10-3),
+                           fill=(accent if j<n else base))
+
+
+def scenery(kind, beat, bass, text):
+    base,dark,accent,ink=COLORS[kind]
+    frame=Image.new('RGB',(W,H),base)
+    d=ImageDraw.Draw(frame)
+    if kind in ('ident','shop'):
+        for i in range(-5,12):
+            x=(i*132+round(beat*13)%132)
+            d.polygon([(x,0),(x+50,0),(x+450,H),(x+362,H)],fill=dark)
+        for row in range(4):
+            for col in range(8):
+                x=col*149+(row%2)*62-(beat*16)%149
+                y=row*200+60
+                d.ellipse((x-8,y-8,x+8,y+8),fill=accent)
+                d.line((x-23,y,x+23,y),fill=accent,width=2)
+                d.line((x,y-23,x,y+23),fill=accent,width=2)
+        if kind=='shop':
+            box(d,(32,66,330,475),'#3b135d','#e590f1',16,7)
+            text(d,(180,100),'FRONT-LINE TV',30,'#fdf2d1',mono=True)
+            terminal(d,77,145,204,accent,line='SHIP IT',text=text,tick=beat)
+            y=360+6*math.sin(beat*2)
+            burst(d,178,y,100,'#fcf34b',ink,beat*.10)
+            text(d,(178,y-7),'100%',57,'#ff1757',ink,3)
+            text(d,(178,y+37),'FUNK',29,ink)
+    elif kind=='server':
+        d.rectangle((0,35,W,567),fill='#1d2341')
+        for s in range(8):
+            x=s*129-17
+            box(d,(x,58,x+108,560),'#202334','#6b7292',8,3)
+            d.rectangle((x+5,73,x+102,535),fill='#0a1120')
+            for j in range(12):
+                y=87+j*36
+                box(d,(x+11,y,x+96,y+25),'#343a51','#5a6277',3,1)
+                for k in range(4):
+                    lit=(j*3+k+s+int(beat*4))%7
+                    d.ellipse((x+18+k*8,y+8,x+23+k*8,y+13),
+                              fill=('#78f9a2' if lit<4 else '#fc642f' if lit==5 else '#30313a'))
+                for k in range(5):
+                    d.line((x+60+k*5,y+7,x+60+k*5,y+19),fill='#141e31',width=2)
+            text(d,(x+53,546),f'RACK {s+1:02}',12,accent,mono=True)
+        for i in range(6):
+            y=563+i*26
+            d.line((0,y,W,y),fill='#444361',width=2)
+        for i in range(8):
+            x=96*i+120
+            d.line((W/2+(x-W/2)*.7,561,x,H),fill='#444361',width=2)
+        for i in range(3):
+            y=52+9*i+3*math.sin(beat+i)
+            d.arc((-124,y-76,1070,y+48),0,180,fill=('#ff5967','#ffe465','#56f2ed')[i],width=3)
+    elif kind=='keyboard':
+        for row in range(6):
+            for col in range(10):
+                x=col*108-55+(row%2)*53+14*math.sin(beat*.8+row)
+                y=row*127+32
+                live=(col+row*2-int(beat*2))%9 in (0,1)
+                box(d,(x,y,x+88,y+80),'#ecbb72' if live else '#a64963','#381a49',9,4)
+                box(d,(x+4,y-8,x+84,y+63),accent if live else '#ffd6aa','#66294c',9,3)
+                text(d,(x+44,y+22),('F1','ESC','GO','TAB','⌘','DEL')[(col+row)%6],20,'#4b2144',mono=True)
+        d.polygon([(0,522),(960,478),(960,720),(0,720)],fill='#502450')
+        for i in range(18):
+            x=i*68-60
+            d.polygon([(x,536),(x+47,535),(x+93,720),(x+9,720)],
+                      fill=accent if (i-int(beat*2))%8==0 else '#f7d8af',outline=ink,width=2)
+    elif kind in ('wall','broadcast'):
+        for row in range(3):
+            for col in range(5):
+                x=col*213-45+(row%2)*79
+                y=row*203+57
+                offset=round(9*math.sin(beat*.7+col+row))
+                terminal(d,x+offset,y,174,accent,line=('ON AIR','PLAY','GO!','>_','LINE 1')[(col+row)%5],
+                         text=text,tick=beat+col)
+                equalizer(d,x+16+offset,y+130,143,39,beat+row+col,11,accent,dark)
+        if kind=='broadcast':
+            d.rectangle((0,0,W,36),fill='#0c1128')
+            text(d,(135,19),'CH 03   STEREO',18,'#f0e2e7',mono=True)
+            d.ellipse((789,12,803,26),fill='#ff3056' if int(beat)%2==0 else '#74374e')
+            text(d,(863,20),'ON  AIR',19,'#ffb3d5',mono=True)
+    elif kind=='signals':
+        for col in range(5):
+            x=col*218+39
+            y=126+24*math.sin(beat*.95+col)
+            d.rectangle((x+42,y+198,x+53,H),fill='#111d25')
+            box(d,(x,y,x+95,y+222),'#1e2d38','#5f815c',15,4)
+            for i, lamp in enumerate(('#ff4855','#ffbd5b','#ccff21')):
+                cy=y+44+i*66
+                live=(i==2 or int(beat+col)%5==0)
+                color=lamp if live else '#283635'
+                d.ellipse((x+18,cy-29,x+77,cy+29),fill='#0e1e25',outline='#4d6353',width=3)
+                d.ellipse((x+23,cy-24,x+72,cy+24),fill=color)
+                d.arc((x+30,cy-18,x+64,cy+15),185,300,fill='#d8f6a0' if live else '#526a5c',width=2)
+            x0=x+49
+            d.polygon([(x0-18,y+286),(x0+18,y+286),(x0+18,y+326),(x0+38,y+326),
+                       (x0,y+368),(x0-38,y+326),(x0-18,y+326)],fill=accent)
+        for i in range(5):
+            y=610+i*22
+            d.line((0,y,W,y),fill='#77ad56',width=2)
+    elif kind in ('tunnel','merge'):
+        x=480+90*math.sin(beat*.29)
+        y=330+55*math.sin(beat*.34)
+        for i in range(15,0,-1):
+            r=((i-(beat*.54)%1)*62)
+            if kind=='tunnel':
+                d.ellipse((x-r*1.45,y-r,x+r*1.45,y+r),
+                          outline=('#7b48fa' if i%2 else '#4be9e6'),width=4+round(i*.30))
+            else:
+                d.rounded_rectangle((x-r*1.4,y-r,x+r*1.4,y+r),radius=10+i*4,
+                                    outline=('#16bda3' if i%2 else '#aff630'),width=3)
+        if kind=='merge':
+            for index in range(5):
+                y=166+index*81
+                x=440+(beat*130+index*137)%540-280
+                d.line((15,y,310,y,470,356,960,356),fill='#3ac6a6',width=5)
+                d.ellipse((x-10,y-10,x+10,y+10),fill=accent,outline=ink,width=2)
+    elif kind=='speaker':
+        for col in (0, 695):
+            box(d,(col+20,91,col+247,620),'#261d41','#eee071',18,7)
+            for index,r in enumerate((61,83,98)):
+                x=col+132; y=181+index*159
+                d.ellipse((x-r,y-r,x+r,y+r),fill='#140f2a',outline='#8074a7',width=5)
+                cone=r*(.66+bass*.18)
+                d.ellipse((x-cone,y-cone,x+cone,y+cone),fill='#493772',outline='#a886ae',width=4)
+                d.ellipse((x-16,y-16,x+16,y+16),fill=accent)
+        equalizer(d,301,228,358,300,beat,22,'#fff167','#6f348b')
+    else:
+        d.rectangle((0,366,W,H),fill='#251343')
+        for i in range(-7,8):
+            x=480+i*45
+            d.line((x,366,480+i*172,H),fill='#fba079',width=3)
+        for i in range(9):
+            y=366+((i+(beat*.5)%1)/9)**2*400
+            d.line((0,y,W,y),fill='#fba079',width=3)
+        for i in range(7):
+            x=140*i+10
+            tip=480+400*math.sin(beat*.26+i*.83)
+            d.polygon([(x-12,32),(x+12,32),(tip+80,565),(tip-80,565)],
+                      fill=('#e76293','#8d3888','#e29294')[i%3])
+        for row in range(11):
+            for col in range(11):
+                x=480+(col-5)*12; y=112+(row-5)*12
+                if math.hypot(x-480,y-112)<65:
+                    phase=(row*3+col+int(beat*2))%6
+                    d.rectangle((x-5,y-5,x+5,y+5), fill=('#ffffcb','#e499d2','#eeeaab','#62356f','#b971b4','#fff4ba')[phase])
+    return frame
+
+
+def foreground(frame, kind, beat, bass, text):
+    d=ImageDraw.Draw(frame)
+    base,dark,accent,ink=COLORS[kind]
+    if kind in ('shop','broadcast','server'):
+        box(d,(28,46,195,79),'#e6eccb','#251535',3,2)
+        tag={'shop':'AS SEEN ON TV','broadcast':'LIVE  /  CH 03','server':'PRODUCTION'}[kind]
+        text(d,(111,63),tag,15,'#2d2446',mono=True)
+    if kind in ('disco','tunnel','speaker','signals'):
+        for i in range(14):
+            angle=i*2.39+beat*.1
+            r=(i*47+beat*60)%470
+            x=480+math.cos(angle)*r
+            y=320+math.sin(angle)*r*.74
+            if (i+int(beat))%3!=0 or (242<x<702 and 80<y<500):
+                continue
+            size=5+14*bass
+            d.polygon([(x-size,y),(x-2,y-2),(x,y-size),(x+2,y-2),(x+size,y),
+                       (x+2,y+2),(x,y+size),(x-2,y+2)],fill=accent)
+    if kind in ('keyboard','merge','server','shop'):
+        box(d,(24,492,190,523),dark,accent,4,2)
+        text(d,(106,507),{'keyboard':'INPUT FOUND','merge':'MERGE OK','server':'BUILD PASS','shop':'CALL NOW'}[kind],16,accent,mono=True)
+
+
+def packet(draw,x,y,angle,text):
+    vertices=[(-37,-24),(35,-24),(35,24),(-37,24)]
+    c,s=math.cos(angle),math.sin(angle)
+    points=[(x+u*c-v*s,y+u*s+v*c) for u,v in vertices]
+    draw.polygon([(u+5,v+6) for u,v in points],fill='#261238')
+    draw.polygon(points,fill='#ffcb6a',outline='#58365c',width=3)
+    draw.line((points[0],(x,y+8),points[1]),fill='#9d4972',width=2)
+    text(draw,(x,y+7),'PR',18,'#642152',mono=True)
+
+
+def tape(draw,x,y,phase,text):
+    box(draw,(x-78,y-45,x+78,y+45),'#302c48','#f6a0d4',9,4)
+    d=draw
+    d.rectangle((x-63,y-25,x+63,y+3),fill='#df86ae')
+    text(d,(x,y-12),'FUNK / SP',18,'#362050',mono=True)
+    for dx in (-39,39):
+        xx=x+dx
+        d.ellipse((xx-14,y+11,xx+14,y+39),fill='#472a57',outline='#c09abc',width=2)
+        for j in range(3):
+            a=phase+j*TAU/3
+            d.line((xx,y+25,xx+11*math.cos(a),y+25+11*math.sin(a)),fill='#fff0c7',width=2)
+
+
+def sticker(frame, label, center, size, paper, ink, angle, text, width=220):
+    piece=Image.new('RGBA',(width,85))
+    d=ImageDraw.Draw(piece)
+    d.polygon([(4,21),(width-6,9),(width-3,67),(8,76)],fill=ink)
+    d.polygon([(3,12),(width-12,5),(width-14,62),(4,70)],fill=paper,
+              outline='#faefcd',width=3)
+    text(d,(width/2-5,37),label,size,ink)
+    im=piece.rotate(angle,resample=Image.Resampling.BICUBIC,expand=True)
+    frame.paste(im,(round(center[0]-im.width/2),round(center[1]-im.height/2)),im)
+
+
+def timed_details(frame, index, local, rhythm, bass, text):
+    d=ImageDraw.Draw(frame)
+    if index in (1,10,22):
+        for j in range(2):
+            x=(local*(214-j*37)+j*665)%(W+204)-102
+            tape(d,x,112+j*340+33*math.sin(local*3),rhythm*3,text)
+        if index==10:
+            sticker(frame,'WE ARE LIVE',(740,105),33,'#fdb552','#40153c',
+                    -7-4*math.sin(rhythm),text)
+    elif index in (7,15):
+        label='MERGE & DANCE' if index==7 else 'NO ASSEMBLY REQUIRED'
+        sticker(frame,label,(230,431+7*math.sin(rhythm)),32 if index==7 else 20,
+                '#e9ff3a','#50205c',7*math.sin(rhythm*.5)-8,text,width=265)
+        for i in range(3):
+            y=(local*(48+i*17)+i*91)%420+105
+            x=721+i*82+28*math.sin(local*3+i)
+            burst(d,x,y,15+i*4,'#fffa8a','#71354f',rhythm*.4)
+    elif index in (11,19):
+        for j in range(5):
+            travel=(local*.50+j/5)%1
+            x=40+travel*890
+            y=(132+j*100)*(1-travel)+355*travel+26*math.sin(travel*TAU)
+            packet(d,x,y,(travel*2-1)*.36,text)
+        if index==11 and local>1.3:
+            sticker(frame,'MERGED',(785,122),41,'#c7ff38','#153740',
+                    -12+7*math.sin(local*3),text,width=191)
+    elif index in (5,13,17):
+        for j in range(4):
+            progress=(local*.78+j/4)%1
+            x=(85 if j%2==0 else 850)+30*math.sin(progress*TAU+j)
+            y=630-570*progress
+            r=13+progress*21
+            d.polygon([(x-r,y),(x,y-r),(x+r,y),(x,y+r)],fill='#e8ff40',
+                      outline='#26494b',width=3)
+        if index==17 and local>1.1:
+            sticker(frame,'RELEASE CLEARED',(184,150),30,'#dcff32','#184b37',
+                    8+6*math.sin(rhythm),text,width=249)
+    elif index in (12,20):
+        for j in range(8):
+            x=62+j*122
+            y=86+(local*181+j*83)%397
+            glyph=('+','#','0','1')[(j+int(rhythm))%4]
+            text(d,(x,y),glyph,20,'#fff380','#121d3c',2,mono=True)
+    elif index==18:
+        for i in range(6):
+            x=78+i*162
+            y=87+42*math.sin(rhythm*.95+i)
+            r=22+25*bass
+            d.arc((x-r,y-r,x+r,y+r),185,347,fill='#fffc5a',width=4)
+            d.arc((x-r-9,y-r-9,x+r+9,y+r+9),185,347,fill='#eb9ffc',width=3)
+    elif index in (8,16):
+        for i in range(22):
+            angle=i*2.399
+            progress=(local*(.44+i%3*.08)+i*.069)%1
+            x=480+math.cos(angle)*progress*598
+            y=356+math.sin(angle)*progress*430
+            r=4+13*progress
+            d.polygon([(x-r,y),(x-2,y-2),(x,y-r),(x+2,y-2),(x+r,y),
+                       (x+2,y+2),(x,y+r),(x-2,y+2)],fill=('#ff9bb5','#fbefa1','#b8ecfc')[i%3])
