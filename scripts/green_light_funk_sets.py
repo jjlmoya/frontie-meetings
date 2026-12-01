@@ -33,21 +33,6 @@ def burst(draw, x, y, radius, outer, inner, rotation=0):
     draw.polygon(points, fill=outer, outline=inner, width=4)
 
 
-def terminal(draw, x, y, size, accent, screen='#102524', line='>_',
-             text=None, tick=0):
-    w, h = size, size*.67
-    box(draw,(x,y,x+w,y+h),'#d0baa2','#281735',max(3,round(w*.065)))
-    box(draw,(x+w*.08,y+h*.09,x+w*.89,y+h*.77),screen,'#53464b',5)
-    for i in range(4):
-        draw.line((x+w*.14,y+h*(.19+i*.12),x+w*.83,y+h*(.19+i*.12)),fill='#213940')
-    if text:
-        text(draw,(x+w*.475,y+h*.44),line,max(10,round(w*.16)),accent,mono=True)
-    lamp = accent if int(tick*2) % 4 != 0 else '#65786d'
-    draw.ellipse((x+w*.81,y+h*.84,x+w*.86,y+h*.91),fill=lamp)
-    draw.polygon([(x+w*.38,y+h),(x+w*.61,y+h),(x+w*.69,y+h+9),(x+w*.31,y+h+9)],
-                 fill='#9a8588',outline='#281735')
-
-
 def equalizer(draw,x,y,w,h,t,count,accent,base):
     for i in range(count):
         energy=.18+.80*abs(math.sin(i*1.52+t*(3+i%3)*1.5))
@@ -77,7 +62,6 @@ def scenery(kind, beat, bass, text):
         if kind=='shop':
             box(d,(32,66,330,475),'#3b135d','#e590f1',16,7)
             text(d,(180,100),'FRONT-LINE TV',30,'#fdf2d1',mono=True)
-            terminal(d,77,145,204,accent,line='SHIP IT',text=text,tick=beat)
             y=360+6*math.sin(beat*2)
             burst(d,178,y,100,'#fcf34b',ink,beat*.10)
             text(d,(178,y-7),'100%',57,'#ff1757',ink,3)
@@ -242,6 +226,44 @@ def packet(draw,x,y,angle,text):
     draw.polygon(points,fill='#ffcb6a',outline='#58365c',width=3)
     draw.line((points[0],(x,y+8),points[1]),fill='#9d4972',width=2)
     text(draw,(x,y+7),'PR',18,'#642152',mono=True)
+
+
+def dispatch_console(frame, kind, t, pairs, text):
+    """Animate the word attack, then send the cassette on the sung 'it'."""
+    d=ImageDraw.Draw(frame)
+    x=76 if kind=='shop' else 43
+    y=145 if kind=='shop' else 208
+    shell,metal=('#d7afa0','#83456e') if kind=='shop' else ('#87b6bd','#32536f')
+    code,ship='#72ffbe','#ffad60'
+    dark='#241735'
+    box(d,(x+7,y+9,x+218,y+132),dark,dark,13)
+    box(d,(x,y,x+211,y+124),shell,dark,12,4)
+    box(d,(x+12,y+13,x+198,y+78),'#22213f',metal,5,4)
+    box(d,(x+12,y+88,x+198,y+111),metal,dark,4,2)
+    for i,((word,onset,_),(_,confirm,end)) in enumerate(pairs):
+        is_code=word.lower()=='code'
+        lamp=code if is_code else ship
+        active=onset<=t<end
+        left=x+19+i*44
+        pressed=confirm<=t<confirm+.12
+        d.rectangle((left,y+92+3*pressed,left+33,y+104),fill=lamp if active else '#3f3453',outline=dark,width=2)
+        if is_code and onset<=t:
+            for block in range(6):
+                threshold=onset+block*(confirm-onset)/6
+                if t<threshold:
+                    continue
+                bx=x+25+i*80+block%3*21
+                by=y+22+block//3*18
+                d.rectangle((bx,by,bx+15,by+9),fill=code if t<end else '#49726d')
+        if not is_code and onset<=t<confirm+.46:
+            progress=max(0,(t-confirm)/.46)
+            px=x+157-290*progress**1.25
+            py=y+55-58*math.sin(math.pi*progress*.88)
+            if t>=confirm:
+                for streak in range(3):
+                    length=(27+streak*14)*(1-progress)
+                    d.line((px+32,py+streak*9-8,px+32+length,py+streak*9-8),fill=ship,width=4)
+            packet(d,px,py,-.20-progress*.65,text)
 
 
 def tape(draw,x,y,phase,text):

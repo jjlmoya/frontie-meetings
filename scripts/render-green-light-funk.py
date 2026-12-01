@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from green_light_funk_fx import HERO_WORDS, back_fx, color_splits, echo_cast, edge_fx, impact_fx, instrumental_fill, signal_sequence
-from green_light_funk_sets import COLORS, burst, foreground, key_stage, scenery, timed_details
+from green_light_funk_sets import COLORS, burst, dispatch_console, foreground, key_stage, scenery, timed_details
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'scripts/assets/green-light-funk'
@@ -53,6 +53,11 @@ for phrase in phrases:
     if len(phrase)>2 and phrase[0][0]=='Front' and phrase[1][0]=='line,':
         phrase[:2]=[['Frontline,',phrase[0][1],phrase[1][2]]]
 words = [word for phrase in phrases for word in phrase]
+DISPATCH_VERSES = dict(zip((7,15,20),(
+    (tuple(zip(phrase[:i:2],phrase[1:i:2])),phrase[i:])
+    for phrase in phrases if phrase[0][0]=='Code' and phrase[1][0]=='it,'
+    for i,word in enumerate(phrase) if word[0]=='find'
+),strict=True))
 callouts = [(word.lower().strip('!.,'),start) for word,start,_ in words
             if word.lower().strip('!.,') in HERO_WORDS]
 indexed_callouts = tuple(reversed(tuple(enumerate(callouts))))
@@ -317,6 +322,36 @@ def lyric_overlay(frame, phrase, t, accent, ink, kind, attack, vocal):
         text(d,(x,y),label,punch_size,color,'#190928',5)
 
 
+def dispatch_lyric(frame, t, pairs, attack):
+    active=next(((i,pair) for i,pair in reversed(tuple(enumerate(pairs)))
+                 if pair[0][1]<=t<pair[1][2]+.16),None)
+    if not active:
+        return
+    index,((word,onset,_),(_,confirm,_))=active
+    d=ImageDraw.Draw(frame)
+    is_code=word.lower()=='code'
+    tone='#79ffc8' if is_code else '#ffb452'
+    contrast='#d8ff47' if is_code else '#ff84d6'
+    direction=1 if index%2==0 else -1
+    snap=max(0,1-(t-onset)/.17)**2
+    sealed=t>=confirm
+    slam=max(0,1-(t-confirm)/.18)**2 if sealed else 0
+    x=480-direction*102*snap
+    y=594-24*snap+13*slam
+    panel=[(x-313,y-53),(x+270,y-67),(x+319,y+49),(x-287,y+59)]
+    d.polygon([(px+11,py+12) for px,py in panel],fill='#251034')
+    d.polygon(panel,fill='#49345d',outline=tone,width=6)
+    for i in range(3):
+        size=12+26*max(snap,slam)
+        cx=x+direction*(341+i*33)
+        cy=y-31+i*30
+        d.polygon([(cx-size,cy+13),(cx,cy-13),(cx+size,cy-13),(cx,cy+13)],fill=contrast)
+    text(d,(x-77,y-3),word.upper(),round(103+16*snap+7*attack),tone,'#221435',5)
+    if sealed:
+        d.polygon([(x+78,y-50),(x+248,y-45),(x+236,y+44),(x+67,y+38)],fill=contrast,outline='#231232',width=4)
+        text(d,(x+157,y-3),'IT',round(77+22*slam),'#342144','#f8eaca',2)
+
+
 def stretched_lyric(frame, span, t, bass, attack, accent):
     start,end,head,tail=span
     age=t-start
@@ -503,6 +538,9 @@ def frame_at(t, poses, dancers, levels, beats, duration):
             panels=(((83,84),(190,84)),((770,84),(877,84)))
         signal_sequence(set_art,t,calls,panels)
     color_splits(set_art,kind,rhythm,bass)
+    dispatch=DISPATCH_VERSES.get(index)
+    if dispatch:
+        dispatch_console(set_art,kind,t,dispatch[0],text)
     frame=Image.new('RGBA',(W,H))
     _,dark,accent,ink=COLORS[kind]
     shape=lips(t,levels)
@@ -519,7 +557,12 @@ def frame_at(t, poses, dancers, levels, beats, duration):
         close=1 if index in (5,10,17,20) else 0
         height=round(844+close*122+39*bass+18*pulse+48*attack)
         tilt=(3.1 if index%2 else -3.1)*swing
-        place(frame,mouth,center+22*swing,18-10*pulse+close*-23,height,tilt,True)
+        punch=0
+        if dispatch:
+            punch=max(((1-(t-confirm)/.21)**2 for _,(_,confirm,_) in dispatch[0]
+                       if confirm<=t<confirm+.21),default=0)
+        place(frame,mouth,center+22*swing-32*punch,18-10*pulse+close*-23-17*punch,
+              height+round(43*punch),tilt+5*punch,True)
         if kind=='signals' and index!=17:
             d=ImageDraw.Draw(frame)
             x=120 if side>0 else 820
@@ -557,7 +600,9 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     foreground(frame,kind,rhythm,bass,text)
     hit=next(((word,(t-start)/.41,i%2) for i,(word,start) in indexed_callouts
               if start<=t<start+.41),None)
-    edge_fx(frame,kind,rhythm,bass,None if index in (17,18) and hit and hit[0]=='go' else hit,text)
+    if hit and ((index in (17,18) and hit[0]=='go') or (dispatch and hit[0]=='ship')):
+        hit=None
+    edge_fx(frame,kind,rhythm,bass,hit,text)
     impact_fx(frame,rhythm,attack)
     if sparks:
         clap_sparks(frame,centers,sparks)
@@ -565,6 +610,10 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     sustain=next((span for span in SUSTAINS if span[0]<=t<span[1]),None)
     if sustain:
         stretched_lyric(frame,sustain,t,bass,attack,accent)
+    elif dispatch and t<dispatch[1][0][1]-.06:
+        dispatch_lyric(frame,t,dispatch[0],attack)
+    elif dispatch and active:
+        lyric_overlay(frame,dispatch[1],t,accent,ink,kind,attack,vocal)
     elif active:
         lyric_overlay(frame,active,t,accent,ink,kind,attack,vocal)
     if index==1 and 3.66<=t<3.96:
@@ -622,7 +671,7 @@ def main():
     beats=bass_levels(MASTER,frames)
     if args.preview:
         args.preview.mkdir(parents=True,exist_ok=True)
-        for t in (0,.34,1,2.30,3.73,4,6,9,10.8,13,18.95,20.55,24,26.6,29,31.9,32.95,33,36,43,45.1,47,49.12,51,55,55.98,59,61.08,62,62.93,63.39,65.83,66.8,67.78,68.2,69.52,71.45,73.64,77,79.8,80.3,81,81.7,82.8,84,87,87.6,90.53,91.9,(frames-1)/FPS):
+        for t in (0,.34,1,2.30,3.73,4,6,9,10.8,13,18.95,20.55,24,26.6,28.33,28.63,29,29.52,31.9,32.95,33,36,43,45.1,47,49.12,51,55,55.98,59,61.08,62,62.93,63.39,65.83,66.8,67.78,68.2,69.52,71.45,73.64,77,77.24,77.47,77.93,78.37,79.8,80.3,81,81.7,82.8,84,87,87.6,90.53,91.9,(frames-1)/FPS):
             frame_at(t,poses,dancers,levels,beats,video_duration).save(args.preview/f'frame-{t:05.2f}.jpg')
         return
     output=PUBLIC/'green-light-funk.mp4'
