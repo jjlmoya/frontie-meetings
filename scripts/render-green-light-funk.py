@@ -10,6 +10,7 @@ import subprocess
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
+from green_light_funk_fx import HERO_WORDS, back_fx, color_splits, echo_cast, edge_fx, impact_fx, instrumental_fill
 from green_light_funk_sets import COLORS, burst, foreground, scenery, timed_details
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,20 +23,20 @@ FONT = Path('/System/Library/Fonts/Supplemental')
 # Scene boundaries follow the vocal pickup, the verse, the bass break and reprise.
 CUTS = [
     (0, 'ident', 'title', 'GREEN LIGHT FUNK'),
-    (3.56, 'broadcast', 'portrait', 'FRONT-LINE'),
+    (3.56, 'tape-deck', 'portrait', 'FRONT-LINE'),
     (7.5, 'tunnel', 'dance', 'BASS'),
-    (12.68, 'wall', 'trio', 'FRONT-LINE'),
+    (12.68, 'vinyl', 'trio', 'FRONT-LINE'),
     (15.9, 'keyboard', 'dance', 'MOVE'),
     (19.88, 'signals', 'portrait', 'GREEN LIGHT'),
     (23.5, 'tunnel', 'trio', 'MOVE'),
     (27.82, 'shop', 'portrait', 'SHIP IT'),
     (31.7, 'disco', 'dance', 'GROOVE'),
     (34.16, 'keyboard', 'portrait', 'KEYS'),
-    (37.72, 'broadcast', 'portrait', 'LIVE'),
+    (37.72, 'tape-deck', 'portrait', 'LIVE'),
     (41.46, 'merge', 'trio', 'MERGE'),
     (45.08, 'server', 'portrait', 'ONE TEAM'),
     (49.48, 'signals', 'trio', 'GREEN LIGHT'),
-    (52.7, 'wall', 'portrait', 'MOVE'),
+    (52.7, 'vinyl', 'portrait', 'MOVE'),
     (57.58, 'shop', 'portrait', 'SHIP IT'),
     (60.7, 'disco', 'dance', 'BASS'),
     (64.18, 'signals', 'portrait', 'GO!'),
@@ -43,7 +44,7 @@ CUTS = [
     (72.14, 'merge', 'portrait', 'MOVE'),
     (76, 'server', 'portrait', 'SHIP IT'),
     (79.5, 'keyboard', 'dance', 'GROOVE'),
-    (83.34, 'broadcast', 'trio', 'FRONT-LINE'),
+    (83.34, 'tape-deck', 'trio', 'FRONT-LINE'),
     (85.6, 'disco', 'dance', 'GROOVE'),
     (89.7, 'ident', 'title', 'GREEN LIGHT FUNK'),
 ]
@@ -52,6 +53,20 @@ for phrase in phrases:
     if len(phrase)>2 and phrase[0][0]=='Front' and phrase[1][0]=='line,':
         phrase[:2]=[['Frontline,',phrase[0][1],phrase[1][2]]]
 words = [word for phrase in phrases for word in phrase]
+callouts = [(word.lower().strip('!.,'),start) for word,start,_ in words
+            if word.lower().strip('!.,') in HERO_WORDS]
+indexed_callouts = tuple(reversed(tuple(enumerate(callouts))))
+INSTRUMENTAL_FILLS = ((10.40, 11.48), (32.35, 33.65), (86.89, 88.30))
+# Hand-picked sustained vowels, based on the isolated voice. The shorter
+# recurrences of these words use their regular karaoke timing.
+SUSTAINS = (
+    (26.27, 26.92, 'M', 'VE'),
+    (30.91, 33.82, 'GR', 'VE'),
+    (44.71, 45.39, 'R', 'LL'),
+    (48.51, 49.87, 'CONTR', 'L'),
+    (78.86, 83.16, 'GR', 'VE'),
+)
+
 VOWELS = {
     'frontline':'ao', 'front':'a', 'line':'a', 'frontie':'ae', 'green':'e',
     'light':'a', 'go':'o', 'bass':'e', 'up':'a', 'whoa':'o', 'make':'e',
@@ -202,7 +217,10 @@ def vocal_levels(path, frames):
 def lips(t, levels):
     active=next(((w,a,b) for w,a,b in words if a-.045<=t<b+.025),None)
     level=levels[min(len(levels)-1,round(t*FPS))]
-    if active is None or level<.019: return 'closed'
+    if level<.019: return 'closed'
+    if any(start<=t<end for start,end,_,_ in SUSTAINS):
+        return 'o' if level>=.037 else 'small'
+    if active is None: return 'closed'
     w,a,b=active
     w=re.sub('[^a-z]','',w.lower())
     fraction=max(0,min(.999,(t-a)/max(.06,b-a)))
@@ -229,7 +247,7 @@ def lyric_overlay(frame, phrase, t, accent, ink, kind):
         widths=[face(size).getlength(w)+19 for w in labels]
         x=(W-sum(widths))/2
         y=600 if single else 618 if len(rows)==1 else 553+row_i*71
-        if kind in ('broadcast','server'):
+        if kind in ('tape-deck','server'):
             d.polygon([(x-26,y-28),(W-x+28,y-36),(W-x+11,y+34),(x-34,y+33)],
                       fill='#101626',outline='#e2dce8',width=2)
         for (_,start,stop),label,width in zip(row,labels,widths):
@@ -250,6 +268,38 @@ def lyric_overlay(frame, phrase, t, accent, ink, kind):
             active_index+=1
 
 
+def stretched_lyric(frame, span, t, bass, accent):
+    start,end,head,tail=span
+    age=t-start
+    progress=age/(end-start)
+    d=ImageDraw.Draw(frame)
+    y=599+round(8*math.sin(age*12))
+    size=round(89+10*bass)
+    letter=face(size).getlength('O')*.89
+    head_width=face(size).getlength(head)
+    tail_width=face(size).getlength(tail)
+    # Reveal more O's until they run off the edge, then keep the ribbon moving.
+    width=letter*(2+progress*max(9,(end-start)*16))
+    left=max(33,(W-head_width-width-tail_width)/2)
+    finish=left+head_width+width
+    d.polygon([(left-17,y-49),(min(W+40,finish+tail_width+15),y-44),
+               (min(W+38,finish+tail_width+27),y+46),(left-21,y+53)],fill='#231132')
+    d.line((left,y+51,min(W,finish+tail_width+12),y+51),fill=accent,width=4)
+    text(d,(left,y),head,size,'#fff0c8','#231132',4,'lm')
+    first_o=left+head_width
+    last_visible=min(W+24,finish)
+    offset=min(letter*.88,max(0,finish-W)*.32)%letter
+    palette=('#aefe42','#71f4ec','#ff81d0','#ffe678')
+    for i in range(math.ceil((last_visible-first_o)/letter)+1):
+        x=first_o+i*letter-offset
+        if x<first_o-1 or x+letter*.64>finish:
+            continue
+        bounce=round(math.sin(age*18-i*.57)*7)
+        text(d,(x,y+bounce),'O',size,palette[(i+int(age*5))%4],'#27133b',4,'lm')
+    if finish+tail_width*.3<W:
+        text(d,(finish,y),tail,size,'#fff0c8','#231132',4,'lm')
+
+
 def bass_levels(path, frames):
     raw=subprocess.check_output(['ffmpeg','-v','error','-i',str(path),'-af',
                                  'highpass=f=35,lowpass=f=135','-ac','1','-ar','3000','-f','f32le','-'])
@@ -257,10 +307,22 @@ def bass_levels(path, frames):
     rms=np.array([np.sqrt(np.mean(np.square(samples[max(0,i*100-40):i*100+100])))
                   for i in range(frames)])
     floor,peak=np.percentile(rms,[25,95])
-    return np.clip((rms-floor)/max(peak-floor,.01),0,1)
+    bass = np.clip((rms-floor)/max(peak-floor,.01),0,1)
+    # Detect the rising edge against the preceding 100 ms of bass.
+    padded = np.pad(rms,(3,0),mode='edge')
+    past = np.minimum.reduce([padded[i:i+frames] for i in range(3)])
+    rise = np.maximum(0,rms-past)
+    reference = max(.01,float(np.percentile(rise,90)))
+    peaks = np.clip((rise/reference-.32)/.96,0,1)
+    attack = np.zeros(frames)
+    for i,power in enumerate(peaks):
+        if i and power < peaks[i-1]:
+            continue
+        attack[i:i+6] = np.maximum(attack[i:i+6],power*np.array([1,.72,.48,.30,.15,.06])[:frames-i])
+    return np.column_stack((bass,attack))
 
 
-def beat_color(set_art, index, rhythm, bass):
+def beat_color(set_art, index, rhythm, bass, attack):
     bar_beat=int(rhythm)
     phase=rhythm-bar_beat
     emphasis=(1-phase)**1.35
@@ -269,7 +331,7 @@ def beat_color(set_art, index, rhythm, bass):
     recolored=Image.merge('RGB',hues[(bar_beat//2+index)%len(hues)])
     finale=index in (13,16,17,18,19,21,22)
     amount=(.54 if finale else .38)*emphasis+(.26 if finale else .18)*bass
-    return Image.blend(set_art,recolored,amount)
+    return Image.blend(set_art,recolored,min(.82,amount+.28*attack))
 
 
 IDENT_PERIOD = 8 * BEAT
@@ -319,10 +381,12 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     rhythm=t/BEAT
     swing=math.sin(math.pi*rhythm)
     pulse=(1+math.cos(math.tau*rhythm))/2
-    bass=float(beats[min(len(beats)-1,round(t*FPS))])
+    bass,attack=(float(value) for value in beats[min(len(beats)-1,round(t*FPS))])
     set_art=scenery(kind,rhythm,bass,text)
     timed_details(set_art,index,t-started,rhythm,bass,text)
-    set_art=beat_color(set_art,index,rhythm,bass)
+    set_art=beat_color(set_art,index,rhythm,bass,attack)
+    back_fx(set_art,kind,rhythm,bass)
+    color_splits(set_art,kind,rhythm,bass)
     frame=Image.new('RGBA',(W,H))
     _,dark,accent,ink=COLORS[kind]
     shape=lips(t,levels)
@@ -334,10 +398,8 @@ def frame_at(t, poses, dancers, levels, beats, duration):
         local=t-started
         # A quick studio push on the first beat and a second framing on the late refrain.
         close=1 if index in (5,10,17,20) else 0
-        height=round(844+close*155+30*bass+23*pulse)
+        height=round(844+close*122+39*bass+18*pulse+48*attack)
         tilt=(3.1 if index%2 else -3.1)*swing
-        if kind=='broadcast':
-            place(frame,poses['closed'],790 if side<0 else 158,212,470,-tilt,True)
         place(frame,mouth,center+22*swing,18-10*pulse+close*-23,height,tilt,True)
         if kind=='signals':
             d=ImageDraw.Draw(frame)
@@ -352,7 +414,7 @@ def frame_at(t, poses, dancers, levels, beats, duration):
             x=480+side*(304+24*math.sin(rhythm*.87+i))
             dancer.perform(frame,x,696,579,math.pi*rhythm+side*1.5,
                            shape if index in (11,18) else 'closed',choreography,bass)
-        place(frame,mouth,480-24*swing,26-18*pulse,810+round(22*bass),2.6*swing,True)
+        place(frame,mouth,480-29*swing,31-24*pulse,810+round(29*bass+45*attack),3.7*swing,True)
     else:
         choreography={'disco':'jump','keyboard':'slide','tunnel':'jab'}.get(kind,'bounce')
         for i,dancer in enumerate(dancers):
@@ -361,9 +423,17 @@ def frame_at(t, poses, dancers, levels, beats, duration):
             floor=681 if i==0 else 647
             d.ellipse((x-110,floor-8,x+110,floor+10),fill='#231136')
             dancer.perform(frame,x,floor,576 if i==0 else 535,phase,shape,choreography,bass)
+    echo_cast(set_art,frame,kind,attack,bass)
     foreground(frame,kind,rhythm,bass,text)
+    hit=next(((word,(t-start)/.41,i%2) for i,(word,start) in indexed_callouts
+              if start<=t<start+.41),None)
+    edge_fx(frame,kind,rhythm,bass,hit,text)
+    impact_fx(frame,rhythm,attack)
     active=next((phrase for phrase in phrases if phrase[0][1]-.1<=t<=phrase[-1][2]+.16),None)
-    if active:
+    sustain=next((span for span in SUSTAINS if span[0]<=t<span[1]),None)
+    if sustain:
+        stretched_lyric(frame,sustain,t,bass,accent)
+    elif active:
         lyric_overlay(frame,active,t,accent,ink,kind)
     if t-started<.12:
         d=ImageDraw.Draw(frame)
@@ -374,6 +444,11 @@ def frame_at(t, poses, dancers, levels, beats, duration):
         elif index%3==1:
             d.polygon([(x,0),(x+75,0),(x-122,H),(x-197,H)],fill=accent)
     set_art.paste(frame,(0,0),frame)
+    if active is None and sustain is None:
+        for i,(start,end) in enumerate(INSTRUMENTAL_FILLS):
+            if start<=t<end:
+                instrumental_fill(set_art,(t-start)/(end-start),attack,i)
+                break
     set_art.paste(scanlines(),(0,0),scanlines())
     return set_art
 
@@ -405,14 +480,14 @@ def main():
     beats=bass_levels(MASTER,frames)
     if args.preview:
         args.preview.mkdir(parents=True,exist_ok=True)
-        for t in (1,4,9,13,18.95,20.55,24,29,33,36,43,47,51,55,59,62,65.8,69,73.64,77,81,84,87,91.9):
+        for t in (1,4,6,9,10.8,13,18.95,20.55,24,26.6,29,31.9,32.95,33,36,43,45.1,47,49.12,51,55,55.98,59,62,65.8,69,73.64,77,79.8,81,82.8,84,87,87.6,91.9):
             frame_at(t,poses,dancers,levels,beats,duration).save(args.preview/f'frame-{t:05.2f}.jpg')
         return
     output=PUBLIC/'green-light-funk.mp4'
     staging=output.with_suffix('.rendering.mp4')
     command=['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}',
              '-r',str(FPS),'-i','-','-i',str(MASTER),'-map','0:v','-map','1:a','-c:v','libx264',
-             '-preset','veryfast','-crf','19','-pix_fmt','yuv420p','-c:a','aac','-b:a','256k',
+             '-preset','veryfast','-crf','22','-pix_fmt','yuv420p','-c:a','aac','-b:a','256k',
              '-movflags','+faststart',str(staging)]
     with subprocess.Popen(command,stdin=subprocess.PIPE) as encoder:
         for frame in range(frames):

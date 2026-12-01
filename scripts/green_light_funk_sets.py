@@ -7,9 +7,9 @@ W, H = 960, 720
 TAU = math.tau
 COLORS = {
     'ident': ('#ff087b', '#4b1265', '#ffed91', '#211031'),
-    'broadcast': ('#212461', '#0d1234', '#61ffe6', '#15182d'),
+    'tape-deck': ('#212461', '#0d1234', '#61ffe6', '#15182d'),
     'tunnel': ('#093cc4', '#1d1062', '#8affcb', '#10123f'),
-    'wall': ('#dd204c', '#741245', '#ffe84d', '#35113b'),
+    'vinyl': ('#dd204c', '#741245', '#ffe84d', '#35113b'),
     'keyboard': ('#ff8745', '#8e2857', '#fff2b0', '#241333'),
     'signals': ('#1b582a', '#102f34', '#caff27', '#181828'),
     'shop': ('#5c248f', '#240d61', '#fdf9a6', '#1e1231'),
@@ -121,20 +121,28 @@ def scenery(kind, beat, bass, text):
             x=i*68-60
             d.polygon([(x,536),(x+47,535),(x+93,720),(x+9,720)],
                       fill=accent if (i-int(beat*2))%8==0 else '#f7d8af',outline=ink,width=2)
-    elif kind in ('wall','broadcast'):
+    elif kind=='tape-deck':
         for row in range(3):
+            y=72+row*225
+            d.line((0,y+110,W,y+110),fill='#493679',width=7)
             for col in range(5):
-                x=col*213-45+(row%2)*79
-                y=row*203+57
-                offset=round(9*math.sin(beat*.7+col+row))
-                terminal(d,x+offset,y,174,accent,line=('ON AIR','PLAY','GO!','>_','LINE 1')[(col+row)%5],
-                         text=text,tick=beat+col)
-                equalizer(d,x+16+offset,y+130,143,39,beat+row+col,11,accent,dark)
-        if kind=='broadcast':
-            d.rectangle((0,0,W,36),fill='#0c1128')
-            text(d,(135,19),'CH 03   STEREO',18,'#f0e2e7',mono=True)
-            d.ellipse((789,12,803,26),fill='#ff3056' if int(beat)%2==0 else '#74374e')
-            text(d,(863,20),'ON  AIR',19,'#ffb3d5',mono=True)
+                x=col*228-122+(beat*19+row*71)%228
+                tape(d,x+70,y,beat*2+col,text)
+                equalizer(d,x+1,y+63,138,33,beat+row+col,11,accent,dark)
+    elif kind=='vinyl':
+        for col in range(5):
+            for row in range(3):
+                x=col*242-7+40*math.sin(beat*.41+row)
+                y=row*261+70
+                r=98+11*math.sin(beat*.9+col+row)
+                d.ellipse((x-r,y-r,x+r,y+r),fill='#2b123e',outline='#e4487b',width=5)
+                for groove in range(4):
+                    g=r-12-groove*13
+                    d.ellipse((x-g,y-g,x+g,y+g),outline='#a84783',width=2)
+                d.ellipse((x-29,y-29,x+29,y+29),fill=accent,outline=ink,width=3)
+                angle=beat*.8+col
+                d.arc((x-r+6,y-r+6,x+r-6,y+r-6),angle*24,angle*24+75,fill='#ffb6bc',width=5)
+                d.ellipse((x-5,y-5,x+5,y+5),fill=ink)
     elif kind=='signals':
         for col in range(5):
             x=col*218+39
@@ -206,9 +214,9 @@ def scenery(kind, beat, bass, text):
 def foreground(frame, kind, beat, bass, text):
     d=ImageDraw.Draw(frame)
     base,dark,accent,ink=COLORS[kind]
-    if kind in ('shop','broadcast','server'):
+    if kind in ('shop','server'):
         box(d,(28,46,195,79),'#e6eccb','#251535',3,2)
-        tag={'shop':'AS SEEN ON TV','broadcast':'LIVE  /  CH 03','server':'PRODUCTION'}[kind]
+        tag={'shop':'AS SEEN ON TV','server':'PRODUCTION'}[kind]
         text(d,(111,63),tag,15,'#2d2446',mono=True)
     if kind in ('disco','tunnel','speaker','signals'):
         for i in range(14):
@@ -266,9 +274,6 @@ def timed_details(frame, index, local, rhythm, bass, text):
         for j in range(2):
             x=(local*(214-j*37)+j*665)%(W+204)-102
             tape(d,x,112+j*340+33*math.sin(local*3),rhythm*3,text)
-        if index==10:
-            sticker(frame,'WE ARE LIVE',(740,105),33,'#fdb552','#40153c',
-                    -7-4*math.sin(rhythm),text)
     elif index in (7,15):
         label='MERGE & DANCE' if index==7 else 'NO ASSEMBLY REQUIRED'
         sticker(frame,label,(230,431+7*math.sin(rhythm)),32 if index==7 else 20,

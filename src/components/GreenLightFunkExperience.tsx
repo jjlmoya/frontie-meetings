@@ -20,9 +20,13 @@ export function GreenLightFunkExperience() {
   useEffect(() => {
     const player = video.current;
     if (!player) return;
-    void player.play().catch(() => {
-      // If the browser requires a gesture, leave the play button available.
+    let mounted = true;
+    void player.play().catch((error: unknown) => {
+      if (!mounted || (error instanceof DOMException &&
+        (error.name === 'NotAllowedError' || error.name === 'AbortError'))) return;
+      setMessage('No se pudo reproducir el vídeo.');
     });
+    return () => { mounted = false; };
   }, []);
 
   async function togglePlayback() {
@@ -50,9 +54,10 @@ export function GreenLightFunkExperience() {
             ref={video}
             aria-label="Front-Line: Green Light Funk music video"
             className={styles.video}
-            src="/assets/green-light-funk/green-light-funk.mp4?v=loop-final"
+            src="/assets/green-light-funk/green-light-funk.mp4?v=held-vowels"
             poster="/assets/green-light-funk/poster.webp"
-            preload="metadata"
+            preload="auto"
+            autoPlay
             playsInline
             disablePictureInPicture
             loop
@@ -85,7 +90,7 @@ export function GreenLightFunkExperience() {
         </div>
 
         <div className={styles.controls} role="group" aria-label="Controles del videoclip">
-          <span className={styles.channel} aria-hidden="true"><i data-live={playing} /> CH 03</span>
+          <span className={styles.channel} aria-hidden="true"><i data-live={playing} /> HI-FI</span>
           <button type="button" onClick={() => void togglePlayback()} aria-label={playing ? 'Pausar' : 'Reproducir'}>
             <span aria-hidden="true">{playing ? 'Ⅱ' : '▶'}</span>
           </button>
