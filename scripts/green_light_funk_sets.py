@@ -369,6 +369,43 @@ def stage_synth(frame, notes):
         d.polygon([(rear+22,486),(rear+42,486),(front+47,522),(front+25,522)],fill='#2b2041',outline='#664d71',width=2)
 
 
+def broadcast_deck(frame, spin, live, heat, vocal):
+    d=ImageDraw.Draw(frame)
+    x,y=743,248
+    ink='#25163b'
+    mint='#7effde'
+    orange='#ffab54'
+    box(d,(x-170,y-101,x+180,y+151),'#201831',ink,18,4)
+    box(d,(x-180,y-112,x+169,y+137),'#725172','#f6a4de',18,5)
+    box(d,(x-151,y-89,x+140,y+62),'#35223f',ink,9,4)
+    for sign in (-1,1):
+        axle=x+sign*75
+        r=52-sign*round(live*9)
+        d.ellipse((axle-r,y-r,axle+r,y+r),fill='#17132c',outline=orange if heat else mint,width=4)
+        d.ellipse((axle-27,y-27,axle+27,y+27),outline='#a57f9d',width=2)
+        for spoke in range(6):
+            a=spin*(1 if sign<0 else 1.22)+spoke*TAU/6
+            dx,dy=math.cos(a),math.sin(a)
+            d.line((axle+dx*18,y+dy*18,axle+dx*(r-8),y+dy*(r-8)),fill='#d49b9f',width=4)
+        d.ellipse((axle-11,y-11,axle+11,y+11),fill='#fff0c8',outline=ink,width=3)
+    d.line((x-77,y+52,x-37,y+80,x+47,y+80,x+81,y+48),fill='#211831',width=14,joint='curve')
+    d.line((x-77,y+52,x-37,y+80,x+47,y+80,x+81,y+48),fill=orange if heat else mint,
+           width=5,joint='curve')
+    for i in range(12):
+        lamp=x-136+i*22
+        tint=('#ff7259' if i>7 else orange) if heat else mint
+        strength=.87*heat+.65*vocal*live
+        box(d,(lamp,y+97,lamp+15,y+116),tint if i<round(strength*12) else '#514359',ink,4,2)
+    for i in range(6):
+        if heat:
+            wave=[]
+            for j in range(18):
+                yy=543-j*27
+                xx=682+i*56+22*heat*math.sin(spin+j*.34+i)
+                wave.append((xx,yy))
+            d.line(wave,fill=('#ffb15e','#f46099','#ffe685')[i%3],width=2+round(4*heat))
+
+
 def dispatch_console(frame, kind, t, pairs, text):
     """Animate the word attack, then send the cassette on the sung 'it'."""
     d=ImageDraw.Draw(frame)

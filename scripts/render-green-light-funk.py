@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from green_light_funk_fx import HERO_WORDS, back_fx, color_splits, echo_cast, edge_fx, impact_fx, instrumental_fill, signal_sequence
-from green_light_funk_sets import COLORS, branch_conveyor, burst, control_reels, dispatch_console, foreground, groove_record, key_stage, move_runway, scenery, stage_synth, timed_details
+from green_light_funk_sets import COLORS, branch_conveyor, broadcast_deck, burst, control_reels, dispatch_console, foreground, groove_record, key_stage, move_runway, scenery, stage_synth, timed_details
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'scripts/assets/green-light-funk'
@@ -74,6 +74,7 @@ GROOVE_CUE = (30.91, 33.82, 'GR', 'VE')
 GROOVE_ACCENTS = (32.50, 32.72, 32.96, 33.18, 33.53, 33.76)
 # Mid-band attacks in the master, arranged as alternating left and right taps.
 KEY_ACCENTS = ((34.45,35.04,35.49,35.95,36.40,37.10),(34.80,35.26,35.72,36.17,36.65,37.57))
+LIVE_AT, HEAT_AT = 39.06, 40.92
 ROLL_CUE = (44.73, 45.39, 'R', 'LL')
 CONTROL_CUE = (48.47, 49.92, 'CONTR', 'L')
 # Hand-picked sustained vowels, based on the isolated voice. The shorter
@@ -290,7 +291,7 @@ def lips(t, levels):
 LYRIC_ACCENTS = {
     'GO': '#cfff31', 'HEY': '#ff79c7', 'BASS': '#65eafa', 'CLAP': '#ffe878',
     'MERGE': '#aeff85', 'SHIP': '#ffc886', 'MOVE': '#7fffee', 'CODE': '#ff95e3',
-    'FRONT-LINE': '#bfff4f', 'PULSE': '#76ecfc',
+    'FRONT-LINE': '#bfff4f', 'PULSE': '#76ecfc', 'LIVE': '#7effde', 'HEAT': '#ff915c',
 }
 
 
@@ -707,6 +708,12 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     timed_details(set_art,index,t-started,rhythm,bass,text)
     set_art=beat_color(set_art,index,rhythm,bass,attack)
     back_fx(set_art,kind,rhythm,bass)
+    if index==10:
+        run=max(0,t-LIVE_AT)
+        heat=min(1,max(0,(t-HEAT_AT)/.15))
+        if heat:
+            set_art=Image.blend(set_art,Image.new('RGB',(W,H),'#e94857'),heat*.36)
+        broadcast_deck(set_art,run*(5+run*3),min(1,run*4),heat,vocal)
     move=min(1,max(0,(t-MOVE_CUE[0])/(MOVE_CUE[1]-MOVE_CUE[0]))) if index==6 else 0
     groove=(t-GROOVE_CUE[0])/(GROOVE_CUE[1]-GROOVE_CUE[0])
     groove_live=0<=groove<1
@@ -819,7 +826,7 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     if sparks:
         clap_sparks(frame,centers,sparks)
     active=next((phrase for phrase in phrases if phrase[0][1]-.1<=t<=phrase[-1][2]+.16
-                 and (index!=13 or phrase[0][1]>=started)),None)
+                 and (index not in (10,13) or phrase[0][1]>=started)),None)
     sustain=next((span for span in SUSTAINS if span[0]<=t<span[1]),None)
     if move and t<27.12:
         move_lyric(frame,move,attack)
@@ -835,6 +842,9 @@ def frame_at(t, poses, dancers, levels, beats, duration):
         dispatch_lyric(frame,t,dispatch[0],attack)
     elif dispatch and active:
         lyric_overlay(frame,dispatch[1],t,accent,ink,kind,attack,vocal)
+    elif index==10 and active:
+        clause=active[:3] if t<active[3][1]-.06 else active[3:]
+        lyric_overlay(frame,clause,t,accent,ink,kind,attack,vocal)
     elif active:
         lyric_overlay(frame,active,t,accent,ink,kind,attack,vocal,under_instrument=index==9)
     if index==1 and 3.66<=t<3.96:
