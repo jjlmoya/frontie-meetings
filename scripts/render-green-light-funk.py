@@ -10,7 +10,7 @@ import subprocess
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
-from green_light_funk_fx import HERO_WORDS, back_fx, color_splits, echo_cast, edge_fx, impact_fx, instrumental_fill
+from green_light_funk_fx import HERO_WORDS, back_fx, color_splits, echo_cast, edge_fx, impact_fx, instrumental_fill, signal_sequence
 from green_light_funk_sets import COLORS, burst, foreground, scenery, timed_details
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,6 +56,10 @@ words = [word for phrase in phrases for word in phrase]
 callouts = [(word.lower().strip('!.,'),start) for word,start,_ in words
             if word.lower().strip('!.,') in HERO_WORDS]
 indexed_callouts = tuple(reversed(tuple(enumerate(callouts))))
+FINAL_GO_GROUPS = tuple(
+    tuple((start,end) for word,start,end in phrase if word.lower().rstrip(',!')=='go')
+    for phrase in phrases if phrase[0][1] in (64.18,68.6)
+)
 INSTRUMENTAL_FILLS = ((10.40, 11.48), (32.35, 33.65), (86.89, 88.30))
 # Isolated accompaniment shows the two snare attacks on the breakdown.
 CLAP_BEATS = (62.93, 63.39)
@@ -463,6 +467,14 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     timed_details(set_art,index,t-started,rhythm,bass,text)
     set_art=beat_color(set_art,index,rhythm,bass,attack)
     back_fx(set_art,kind,rhythm,bass)
+    if index in (17,18):
+        calls=FINAL_GO_GROUPS[index-17]
+        # Keep the new signalling hardware behind the performers and lyrics.
+        if index==17:
+            panels=(((91,224),(205,224),(91,344),(205,344)),)
+        else:
+            panels=(((83,84),(190,84)),((770,84),(877,84)))
+        signal_sequence(set_art,t,calls,panels)
     color_splits(set_art,kind,rhythm,bass)
     frame=Image.new('RGBA',(W,H))
     _,dark,accent,ink=COLORS[kind]
@@ -480,7 +492,7 @@ def frame_at(t, poses, dancers, levels, beats, duration):
         height=round(844+close*122+39*bass+18*pulse+48*attack)
         tilt=(3.1 if index%2 else -3.1)*swing
         place(frame,mouth,center+22*swing,18-10*pulse+close*-23,height,tilt,True)
-        if kind=='signals':
+        if kind=='signals' and index!=17:
             d=ImageDraw.Draw(frame)
             x=120 if side>0 else 820
             y=433+21*math.sin(local*5)
@@ -509,7 +521,7 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     foreground(frame,kind,rhythm,bass,text)
     hit=next(((word,(t-start)/.41,i%2) for i,(word,start) in indexed_callouts
               if start<=t<start+.41),None)
-    edge_fx(frame,kind,rhythm,bass,hit,text)
+    edge_fx(frame,kind,rhythm,bass,None if index in (17,18) and hit and hit[0]=='go' else hit,text)
     impact_fx(frame,rhythm,attack)
     if sparks:
         clap_sparks(frame,centers,sparks)
@@ -564,7 +576,7 @@ def main():
     beats=bass_levels(MASTER,frames)
     if args.preview:
         args.preview.mkdir(parents=True,exist_ok=True)
-        for t in (1,4,6,9,10.8,13,18.95,20.55,24,26.6,29,31.9,32.95,33,36,43,45.1,47,49.12,51,55,55.98,59,61.08,62,62.93,63.39,65.8,69,73.64,77,79.8,81,82.8,84,87,87.6,91.9):
+        for t in (1,4,6,9,10.8,13,18.95,20.55,24,26.6,29,31.9,32.95,33,36,43,45.1,47,49.12,51,55,55.98,59,61.08,62,62.93,63.39,65.83,66.8,67.78,68.2,69.52,71.45,73.64,77,79.8,81,82.8,84,87,87.6,91.9):
             frame_at(t,poses,dancers,levels,beats,duration).save(args.preview/f'frame-{t:05.2f}.jpg')
         return
     output=PUBLIC/'green-light-funk.mp4'

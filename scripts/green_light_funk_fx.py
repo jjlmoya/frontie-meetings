@@ -119,6 +119,39 @@ def color_splits(frame, kind, beat, bass):
         frame.paste(ImageChops.offset(color,sign*pixels,0),(0,y))
 
 
+def signal_sequence(frame, t, calls, panels):
+    """Four signal cells on each side, indexed by the actual vocal attacks."""
+    d = ImageDraw.Draw(frame)
+    for panel in panels:
+        xs,ys=zip(*panel)
+        x0,y0,x1,y1=min(xs)-49,min(ys)-49,max(xs)+49,max(ys)+49
+        d.rounded_rectangle((x0+7,y0+9,x1+7,y1+9),radius=15,fill='#1d1833')
+        d.rounded_rectangle((x0,y0,x1,y1),radius=15,fill='#25374a',outline='#799791',width=4)
+        for x,y in ((x0+13,y0+12),(x1-13,y0+12),(x0+13,y1-12),(x1-13,y1-12)):
+            d.ellipse((x-3,y-3,x+3,y+3),fill='#c5b794')
+            d.line((x-2,y+2,x+2,y-2),fill='#433b46',width=1)
+    centers = (center for panel in panels for center in panel)
+    for (start, end),(x,y) in zip(calls,centers):
+        age = t - start
+        reaction = max(0, 1 - age/.34) if age>=0 else 0
+        live = start <= t < end+.08
+        old = age >= 0 and not live
+        r = 29 + 11*reaction
+        if reaction:
+            reach = r+14+35*(1-reaction)
+            for ray in range(8):
+                angle=ray*TAU/8
+                dx,dy=math.cos(angle),math.sin(angle)
+                d.line((x+dx*(r+7),y+dy*(r+7),x+dx*reach,y+dy*reach),
+                       fill='#eaff65',width=2+round(3*reaction))
+        d.ellipse((x-r-8,y-r-8,x+r+8,y+r+8),
+                  fill='#17213a',outline='#75eea5' if old else '#739383',width=3)
+        shade = '#d4ff39' if live else '#5d9767' if old else '#243d42'
+        d.ellipse((x-r,y-r,x+r,y+r),fill=shade,outline='#14232f',width=3)
+        d.arc((x-r+6,y-r+6,x+r-6,y+r-6),187,288,
+              fill='#f8ffc2' if live else '#82966c',width=3)
+
+
 def impact_fx(frame, beat, attack):
     """Accent the measured kick with short, expanding marks at the picture edges."""
     if attack < .23:
