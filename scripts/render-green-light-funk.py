@@ -873,6 +873,18 @@ def frame_at(t, poses, dancers, levels, beats, duration):
         close=1 if index in (5,10,17,20) else 0
         height=round(844+close*122+39*bass+18*pulse+48*attack)
         tilt=(3.1 if index%2 else -3.1)*swing
+        if index in (17,18):
+            # Give each repeated GO its own deliberate camera cut, landing on
+            # the signal panel that lights for that word.
+            go_calls=FINAL_GO_GROUPS[index-17]
+            go_shot=sum(t>=onset for onset,_ in go_calls)-1
+            if go_shot>=0:
+                offsets=(-48,54,-34,42)
+                zoom=(28,58,38,66)
+                angles=(-2.4,2.8,-1.8,3.2)
+                center+=offsets[min(go_shot,len(offsets)-1)]
+                height+=zoom[min(go_shot,len(zoom)-1)]
+                tilt+=angles[min(go_shot,len(angles)-1)]
         punch=control*(.5+.5*math.sin(control*math.tau*2))+team_hit*.70
         if bass_chorus:
             punch=.39*chorus_bass+.60*attack
