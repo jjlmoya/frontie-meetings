@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from green_light_funk_fx import HERO_WORDS, back_fx, color_splits, echo_cast, edge_fx, impact_fx, instrumental_fill, signal_sequence
-from green_light_funk_sets import COLORS, burst, dispatch_console, foreground, key_stage, scenery, timed_details
+from green_light_funk_sets import COLORS, branch_conveyor, burst, dispatch_console, foreground, key_stage, scenery, timed_details
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'scripts/assets/green-light-funk'
@@ -34,7 +34,7 @@ CUTS = [
     (34.16, 'keyboard', 'portrait', 'KEYS'),
     (37.72, 'tape-deck', 'portrait', 'LIVE'),
     (41.46, 'merge', 'trio', 'MERGE'),
-    (45.08, 'server', 'portrait', 'ONE TEAM'),
+    (45.43, 'server', 'portrait', 'ONE TEAM'),
     (49.48, 'signals', 'trio', 'GREEN LIGHT'),
     (52.7, 'vinyl', 'portrait', 'MOVE'),
     (57.58, 'shop', 'portrait', 'SHIP IT'),
@@ -69,12 +69,13 @@ INSTRUMENTAL_FILLS = ((10.40, 11.48), (32.35, 33.65), (86.89, 88.30))
 # Isolated accompaniment shows the two snare attacks on the breakdown.
 CLAP_BEATS = (62.93, 63.39)
 DROP_BEAT = 61.08
+ROLL_CUE = (44.73, 45.39, 'R', 'LL')
 # Hand-picked sustained vowels, based on the isolated voice. The shorter
 # recurrences of these words use their regular karaoke timing.
 SUSTAINS = (
     (26.27, 26.92, 'M', 'VE'),
     (30.91, 33.82, 'GR', 'VE'),
-    (44.71, 45.39, 'R', 'LL'),
+    ROLL_CUE,
     (48.51, 49.87, 'CONTR', 'L'),
     (78.86, 83.16, 'GR', 'VE'),
 )
@@ -388,6 +389,41 @@ def stretched_lyric(frame, span, t, bass, attack, accent):
         text(d,(finish,y),tail,size,'#fff0c8','#231132',4,'lm')
 
 
+def rolling_lyric(frame, progress, bass):
+    d=ImageDraw.Draw(frame)
+    ink='#281338'
+    colors=('#ccff4b','#8cf9f1','#ff79bb','#fff0a0')
+    rail=[(40,558),(895,577),(922,669),(28,647)]
+    d.polygon([(x+7,y+9) for x,y in rail],fill='#1a1933')
+    d.polygon(rail,fill='#332143',outline=colors[0],width=5)
+    for i in range(-1,15):
+        x=45+i*66+(progress*972)%66
+        if 52<x<891:
+            y=643+(x-40)*.025
+            d.line((x,y,x+18,y-12),fill='#91708f',width=4)
+    text(d,(101,599),'R',103,'#fff0cb',ink,5)
+    spacing=72
+    stream=progress*1190
+    final=progress>.86
+    for i in range(int(stream//spacing)+1):
+        travel=stream-i*spacing
+        x=153+travel
+        if x>(783 if final else 878):
+            continue
+        y=600+travel*.025+math.sin(travel/45)*7
+        r=min(32,22+10*travel/spacing)+3*bass
+        tint=colors[i%4]
+        d.ellipse((x-r-3,y-r,x+r+3,y+r+8),fill=ink,outline=tint,width=3)
+        phase=travel/32
+        for marker in range(6):
+            angle=phase+marker*math.tau/6
+            dx,dy=math.cos(angle),math.sin(angle)
+            d.line((x+dx*(r-5),y+dy*(r-5),x+dx*(r+2),y+dy*(r+2)),fill=tint,width=3)
+        text(d,(x,y),'O',round(r*2.08),tint,ink,2)
+    if final:
+        text(d,(851,621),'LL',89,'#fff0cb',ink,4)
+
+
 def bass_levels(path, frames):
     raw=subprocess.check_output(['ffmpeg','-v','error','-i',str(path),'-af',
                                  'highpass=f=35,lowpass=f=135','-ac','1','-ar','3000','-f','f32le','-'])
@@ -529,6 +565,9 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     timed_details(set_art,index,t-started,rhythm,bass,text)
     set_art=beat_color(set_art,index,rhythm,bass,attack)
     back_fx(set_art,kind,rhythm,bass)
+    roll=min(1,max(0,(t-ROLL_CUE[0])/(ROLL_CUE[1]-ROLL_CUE[0]))) if index==11 else 0
+    if index==11:
+        branch_conveyor(set_art,t,rhythm,roll)
     if index in (17,18):
         calls=FINAL_GO_GROUPS[index-17]
         # Keep the new signalling hardware behind the performers and lyrics.
@@ -573,10 +612,13 @@ def frame_at(t, poses, dancers, levels, beats, duration):
         for i,dancer in enumerate(dancers):
             side=2*i-1
             choreography=('jab','slide','jump')[(index+i)%3]
-            x=480+side*(304+24*math.sin(rhythm*.87+i))
-            dancer.perform(frame,x,696,579,math.pi*rhythm+side*1.5,
-                           shape if index in (11,18) else 'closed',choreography,bass)
-        place(frame,mouth,480-29*swing,31-24*pulse,810+round(29*bass+45*attack),3.7*swing,True)
+            turn=side*roll**2*4.4
+            x=480+side*(304+24*math.sin(rhythm*.87+i+turn))
+            dancer.perform(frame,x,696,579,math.pi*rhythm+side*1.5+turn,
+                           shape if index in (11,18) else 'closed',choreography,min(1,bass+roll*.48))
+        tilt=3.7*swing+roll*math.sin(roll*math.tau)*7
+        place(frame,mouth,480-29*swing,31-24*pulse-16*roll,
+              810+round(29*bass+45*attack+31*roll),tilt,True)
     else:
         choreography={'disco':'jump','keyboard':'slide','tunnel':'jab'}.get(kind,'bounce')
         drop,clap,sparks=breakdown_pose(t) if index==16 else (0,0,[])
@@ -608,7 +650,9 @@ def frame_at(t, poses, dancers, levels, beats, duration):
         clap_sparks(frame,centers,sparks)
     active=next((phrase for phrase in phrases if phrase[0][1]-.1<=t<=phrase[-1][2]+.16),None)
     sustain=next((span for span in SUSTAINS if span[0]<=t<span[1]),None)
-    if sustain:
+    if roll:
+        rolling_lyric(frame,roll,bass)
+    elif sustain:
         stretched_lyric(frame,sustain,t,bass,attack,accent)
     elif dispatch and t<dispatch[1][0][1]-.06:
         dispatch_lyric(frame,t,dispatch[0],attack)
@@ -671,7 +715,7 @@ def main():
     beats=bass_levels(MASTER,frames)
     if args.preview:
         args.preview.mkdir(parents=True,exist_ok=True)
-        for t in (0,.34,1,2.30,3.73,4,6,9,10.8,13,18.95,20.55,24,26.6,28.33,28.63,29,29.52,31.9,32.95,33,36,43,45.1,47,49.12,51,55,55.98,59,61.08,62,62.93,63.39,65.83,66.8,67.78,68.2,69.52,71.45,73.64,77,77.24,77.47,77.93,78.37,79.8,80.3,81,81.7,82.8,84,87,87.6,90.53,91.9,(frames-1)/FPS):
+        for t in (0,.34,1,2.30,3.73,4,6,9,10.8,13,18.95,20.55,24,26.6,28.33,28.63,29,29.52,31.9,32.95,33,36,43,44.76,44.95,45.1,45.38,45.47,47,49.12,51,55,55.98,59,61.08,62,62.93,63.39,65.83,66.8,67.78,68.2,69.52,71.45,73.64,77,77.24,77.47,77.93,78.37,79.8,80.3,81,81.7,82.8,84,87,87.6,90.53,91.9,(frames-1)/FPS):
             frame_at(t,poses,dancers,levels,beats,video_duration).save(args.preview/f'frame-{t:05.2f}.jpg')
         return
     output=PUBLIC/'green-light-funk.mp4'

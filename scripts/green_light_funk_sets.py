@@ -228,6 +228,36 @@ def packet(draw,x,y,angle,text):
     text(draw,(x,y+7),'PR',18,'#642152',mono=True)
 
 
+def branch_conveyor(frame, t, beat, roll):
+    d=ImageDraw.Draw(frame)
+    dark='#1a1933'
+    for side,color,onset in ((-1,'#c7ff53',41.93),(1,'#7cfae1',42.95)):
+        # Two feeds bend inward to the belt under the lyrics.
+        def point(u):
+            return (480+side*(440-376*u),147+410*(.68*u+.32*u*u))
+
+        route=[point(i/24) for i in range(25)]
+        d.line(route,fill=dark,width=46)
+        d.line(route,fill='#525077',width=37)
+        d.line(route,fill='#231b3d',width=28)
+        for i in range(13):
+            x,y=point(i/12)
+            d.line((x-11,y-8,x+11,y+8),fill='#75628f',width=3)
+        if t<onset:
+            continue
+        speed=2.1+2*roll
+        for i in range(5):
+            u=((t-onset)*speed-i*.19)%1
+            x,y=point(u)
+            r=9+11*roll
+            d.ellipse((x-r-3,y-r-3,x+r+3,y+r+3),fill=dark,outline=color,width=3)
+            a=beat*3-i*.44
+            d.line((x-r*math.cos(a),y-r*math.sin(a),x+r*math.cos(a),y+r*math.sin(a)),fill=color,width=4)
+            if roll>.05:
+                x0,y0=point(max(0,u-.10-roll*.06))
+                d.line((x0,y0,x,y),fill=color,width=2+round(4*roll))
+
+
 def dispatch_console(frame, kind, t, pairs, text):
     """Animate the word attack, then send the cassette on the sung 'it'."""
     d=ImageDraw.Draw(frame)
