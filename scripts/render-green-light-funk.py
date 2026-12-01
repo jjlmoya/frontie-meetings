@@ -1000,6 +1000,16 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     impact_fx(frame,rhythm,attack)
     if sparks:
         clap_sparks(frame,centers,sparks)
+    # Keep the transition wipe on top of the action, but let the karaoke
+    # layer stay readable as the new phrase enters.
+    if t-started<.12:
+        d=ImageDraw.Draw(frame)
+        x=round((t-started)*11200)-140
+        if index%3==0:
+            d.rectangle((x,0,x+40,H),fill=accent)
+            d.rectangle((x-56,0,x-45,H),fill=ink)
+        elif index%3==1:
+            d.polygon([(x,0),(x+75,0),(x-122,H),(x-197,H)],fill=accent)
     active=next((phrase for phrase in reversed(phrases) if phrase[0][1]-.1<=t<=phrase[-1][2]+.16
                  and (index not in (5,6,10,12,13) or phrase[0][1]>=started)),None)
     sustain=next((span for span in SUSTAINS if span[0]<=t<span[1]),None)
@@ -1037,14 +1047,6 @@ def frame_at(t, poses, dancers, levels, beats, duration):
                 y=538+lane*34
                 d.polygon([(x,y),(x+side*47,y-15),(x+side*67,y+1),(x+side*19,y+16)],
                           fill=color,outline='#331649',width=4)
-    if t-started<.12:
-        d=ImageDraw.Draw(frame)
-        x=round((t-started)*11200)-140
-        if index%3==0:
-            d.rectangle((x,0,x+40,H),fill=accent)
-            d.rectangle((x-56,0,x-45,H),fill=ink)
-        elif index%3==1:
-            d.polygon([(x,0),(x+75,0),(x-122,H),(x-197,H)],fill=accent)
     set_art.paste(frame,(0,0),frame)
     if active is None and sustain is None:
         for start,end,variant in INSTRUMENTAL_FILLS:
