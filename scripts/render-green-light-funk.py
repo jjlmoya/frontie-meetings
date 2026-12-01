@@ -231,50 +231,81 @@ def lips(t, levels):
     shapes=VOWELS.get(w,'a')
     return shapes[int(fraction*len(shapes))]
 
-def lyric_overlay(frame, phrase, t, accent, ink, kind):
+LYRIC_ACCENTS = {
+    'GO': '#cfff31', 'HEY': '#ff79c7', 'BASS': '#65eafa', 'CLAP': '#ffe878',
+    'MERGE': '#aeff85', 'SHIP': '#ffc886', 'MOVE': '#7fffee', 'CODE': '#ff95e3',
+    'FRONT-LINE': '#bfff4f', 'PULSE': '#76ecfc',
+}
+
+
+def lyric_overlay(frame, phrase, t, accent, ink, kind, attack, vocal):
     d=ImageDraw.Draw(frame)
     split=next((i for i in range(3,len(phrase)-2) if phrase[i-1][0].endswith(',')),len(phrase)//2)
     rows=[phrase] if len(phrase)<=5 else [phrase[:split],phrase[split:]]
     active_index=0
     for row_i,row in enumerate(rows):
-        if not row or t<row[0][1]-.10:
+        if not row or t<row[0][1]-.06:
             continue
         labels=[w.upper().replace('FRONTLINE','FRONT-LINE') for w,_,_ in row]
         single=len(phrase)==1
         size=140 if single else 76 if len(rows)==1 else 64
-        while sum(face(size).getlength(w)+19 for w in labels)>W-100:
+        spacing=25 if len(row)<=4 else 20
+        while sum(face(size).getlength(w)+spacing for w in labels)>W-116:
             size-=1
-        widths=[face(size).getlength(w)+19 for w in labels]
+        widths=[face(size).getlength(w)+spacing for w in labels]
         x=(W-sum(widths))/2
-        y=600 if single else 618 if len(rows)==1 else 553+row_i*71
+        y=600 if single else 618 if len(rows)==1 else 551+row_i*74
         if kind in ('tape-deck','server'):
             d.polygon([(x-26,y-28),(W-x+28,y-36),(W-x+11,y+34),(x-34,y+33)],
                       fill='#101626',outline='#e2dce8',width=2)
+        revealed=[]
         for (_,start,stop),label,width in zip(row,labels,widths):
-            if t>=start-.10:
-                progress=max(0,min(1,(t-start)/.24))
-                current=start-.055<=t<stop+.06
-                kick=math.sin(math.pi*progress)*(12 if current else 0)
-                color=('#c8ff23','#ff74d2','#75fcff','#fff680')[active_index%4] if current else '#f7ecdb'
-                rise=min(31,max(0,(start-t)*250))
-                if current:
-                    if label.strip('!,') in ('GO','HEY','MOVE','BASS'):
-                        burst(d,x+width/2,y+5,35+width*.24,'#fee154','#241333',progress*.5)
-                    else:
-                        d.polygon([(x-8,y+24),(x+width-9,y+19),(x+width-15,y+29),(x-5,y+35)],fill=accent)
-                text(d,(x+width/2+5,y+8+rise),label,round(size+kick),ink,'#190928',8)
-                text(d,(x+width/2,y+rise),label,round(size+kick),color,'#190928',4)
+            if t>=start-.06:
+                key=label.rstrip('!,.')
+                revealed.append((x+width/2,label,key,start,stop,active_index,width))
             x+=width
             active_index+=1
+        live=next((word for word in reversed(revealed) if t < word[4]+.06),None)
+        for word in revealed:
+            if word is live:
+                continue
+            center,label,*_=word
+            text(d,(center+4,y+6),label,size,ink,'#190928',6)
+            text(d,(center,y),label,size,'#f5e8d4','#190928',4)
+        if live is None:
+            continue
+        x,label,key,start,stop,word_index,width=live
+        age=max(0,t-start)
+        power=max(0,1-age/.26)**2
+        lift=(1-min(1,age/.14))*17 if t>=start else min(39,(start-t)*630)
+        emphasis=1 if key in LYRIC_ACCENTS else .48
+        y-=lift+emphasis*4*attack
+        bounce=emphasis*(14*power+8*attack+5*vocal)
+        punch_size=round(size+bounce)
+        color=LYRIC_ACCENTS.get(key,('#c8ff23','#ff74d2','#75fcff','#fff680')[word_index%4])
+        cap_y=y+size*.47
+        if emphasis==1:
+            edge=min(width*.46,205)
+            d.polygon([(x-edge,cap_y-6),(x+edge+11,cap_y-12),
+                       (x+edge-3,cap_y+4),(x-edge+12,cap_y+12)],fill=color)
+            for sign in (-1,1):
+                reach=(8+22*power+12*attack)*sign
+                d.line((x+sign*edge,y-12,x+sign*edge+reach,y-25),
+                       fill=color,width=3)
+        else:
+            d.line((x-width*.34,cap_y,x+width*.34,cap_y-4),fill=accent,width=4)
+        depth=3+round(8*power+attack*4)
+        text(d,(x+depth,y+depth),label,punch_size,'#4e2265','#190928',8)
+        text(d,(x,y),label,punch_size,color,'#190928',5)
 
 
-def stretched_lyric(frame, span, t, bass, accent):
+def stretched_lyric(frame, span, t, bass, attack, accent):
     start,end,head,tail=span
     age=t-start
     progress=age/(end-start)
     d=ImageDraw.Draw(frame)
-    y=599+round(8*math.sin(age*12))
-    size=round(89+10*bass)
+    y=599+round(8*math.sin(age*12)-9*attack)
+    size=round(89+10*bass+6*attack)
     letter=face(size).getlength('O')*.89
     head_width=face(size).getlength(head)
     tail_width=face(size).getlength(tail)
@@ -288,14 +319,18 @@ def stretched_lyric(frame, span, t, bass, accent):
     text(d,(left,y),head,size,'#fff0c8','#231132',4,'lm')
     first_o=left+head_width
     last_visible=min(W+24,finish)
-    offset=min(letter*.88,max(0,finish-W)*.32)%letter
+    scroll=max(0,finish-W)*.56
+    offset=scroll%letter
+    first_hidden=int(scroll/letter)
     palette=('#aefe42','#71f4ec','#ff81d0','#ffe678')
-    for i in range(math.ceil((last_visible-first_o)/letter)+1):
+    for i in range(math.ceil((last_visible-first_o)/letter)+2):
         x=first_o+i*letter-offset
-        if x<first_o-1 or x+letter*.64>finish:
+        if i==0:
+            x=first_o
+        if x+letter*.8>finish or (i==1 and x-first_o<letter*.57):
             continue
         bounce=round(math.sin(age*18-i*.57)*7)
-        text(d,(x,y+bounce),'O',size,palette[(i+int(age*5))%4],'#27133b',4,'lm')
+        text(d,(x,y+bounce),'O',size,palette[(i+first_hidden)%4],'#27133b',4,'lm')
     if finish+tail_width*.3<W:
         text(d,(finish,y),tail,size,'#fff0c8','#231132',4,'lm')
 
@@ -381,7 +416,9 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     rhythm=t/BEAT
     swing=math.sin(math.pi*rhythm)
     pulse=(1+math.cos(math.tau*rhythm))/2
-    bass,attack=(float(value) for value in beats[min(len(beats)-1,round(t*FPS))])
+    frame_index=min(len(beats)-1,round(t*FPS))
+    bass,attack=(float(value) for value in beats[frame_index])
+    vocal=min(1,levels[min(len(levels)-1,frame_index)]/.14)
     set_art=scenery(kind,rhythm,bass,text)
     timed_details(set_art,index,t-started,rhythm,bass,text)
     set_art=beat_color(set_art,index,rhythm,bass,attack)
@@ -432,9 +469,9 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     active=next((phrase for phrase in phrases if phrase[0][1]-.1<=t<=phrase[-1][2]+.16),None)
     sustain=next((span for span in SUSTAINS if span[0]<=t<span[1]),None)
     if sustain:
-        stretched_lyric(frame,sustain,t,bass,accent)
+        stretched_lyric(frame,sustain,t,bass,attack,accent)
     elif active:
-        lyric_overlay(frame,active,t,accent,ink,kind)
+        lyric_overlay(frame,active,t,accent,ink,kind,attack,vocal)
     if t-started<.12:
         d=ImageDraw.Draw(frame)
         x=round((t-started)*11200)-140

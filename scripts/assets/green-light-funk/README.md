@@ -14,7 +14,7 @@ The cut list assigns each shot a cast, set and lyric tag. Animated sets and prop
 
 ## Optical effects
 
-The effects module adds reactive rings, coloured cast echoes, VHS tracking errors, and comic bursts from the timestamped lyric calls. Instrumental breaks punctuate the music with graphic shapes. Optical impact strength follows the measured rise in the master’s bass band. The shared title sequence still crosses the loop boundary on the same animation clock. The sustained-vowel cues in the renderer select specific performances of move, groove, roll and control and keep the vowel moving across the frame until its note ends.
+The effects module adds reactive rings, coloured cast echoes, VHS tracking errors, and comic bursts from the timestamped lyric calls. Instrumental breaks punctuate the music with graphic shapes. Optical impact strength follows the measured rise in the master’s bass band. The shared title sequence still crosses the loop boundary on the same animation clock. The sustained-vowel cues in the renderer select specific performances of move, groove, roll and control and keep the vowel moving across the frame until its note ends. The current word bounces on its attack, with additional emphasis for hook words. The blend uses both the bass transient and the isolated vocal envelope.
 
 ## ImageGen prompts
 

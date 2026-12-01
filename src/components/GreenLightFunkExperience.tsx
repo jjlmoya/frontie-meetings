@@ -54,7 +54,7 @@ export function GreenLightFunkExperience() {
             ref={video}
             aria-label="Front-Line: Green Light Funk music video"
             className={styles.video}
-            src="/assets/green-light-funk/green-light-funk.mp4?v=held-vowels"
+            src="/assets/green-light-funk/green-light-funk.mp4?v=vocal-accents"
             poster="/assets/green-light-funk/poster.webp"
             preload="auto"
             autoPlay
