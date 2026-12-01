@@ -10,6 +10,7 @@ function formatTime(seconds: number) {
 
 export function GreenLightFunkExperience() {
   const video = useRef<HTMLVideoElement>(null);
+  const hasPlayed = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [showStandby, setShowStandby] = useState(true);
   const [muted, setMuted] = useState(false);
@@ -60,21 +61,25 @@ export function GreenLightFunkExperience() {
   }
 
   return (
-    <main className={styles.stage}>
+    <main className={styles.stage} onClick={(event) => {
+      if (hasPlayed.current || !video.current?.paused ||
+        (event.target instanceof Element && event.target.closest('button, input'))) return;
+      void togglePlayback();
+    }}>
       <div className={styles.deck}>
-        <div className={styles.monitor} onClick={() => void togglePlayback()}>
+        <div className={styles.monitor}>
           <video
             ref={video}
             aria-label="Front-Line: Green Light Funk music video"
             className={styles.video}
-            src="/assets/green-light-funk/green-light-funk.mp4?v=keyboard-finale"
+            src="/assets/green-light-funk/green-light-funk.mp4?v=title-strikes"
             poster="/assets/green-light-funk/poster.webp"
             preload="auto"
             autoPlay
             playsInline
             disablePictureInPicture
             loop
-            onPlay={() => setPlaying(true)}
+            onPlay={() => { hasPlayed.current = true; setPlaying(true); }}
             onPlaying={() => { setShowStandby(false); setMessage(''); }}
             onPause={() => setPlaying(false)}
             onTimeUpdate={({ currentTarget }) => setTime(currentTarget.currentTime)}
@@ -85,7 +90,7 @@ export function GreenLightFunkExperience() {
           {showStandby && (
             <video
               className={styles.standby}
-              src="/assets/green-light-funk/standby.mp4?v=loop-final"
+              src="/assets/green-light-funk/standby.mp4?v=title-strikes"
               poster="/assets/green-light-funk/poster.webp"
               muted
               autoPlay
@@ -97,7 +102,7 @@ export function GreenLightFunkExperience() {
           )}
           {!playing && (
             <button type="button" className={styles.bigPlay} aria-label={muted ? "Reproducir videoclip" : "Reproducir con sonido"}
-              onClick={(event) => { event.stopPropagation(); void togglePlayback(); }}>
+              onClick={() => void togglePlayback()}>
               <span aria-hidden="true">▶</span>
             </button>
           )}

@@ -388,14 +388,19 @@ def beat_color(set_art, index, rhythm, bass, attack):
 
 
 IDENT_PERIOD = 8 * BEAT
+# Filtered kick and percussion attacks on the two sides of the title sequence.
+IDENT_IN = (.33, .68, 1.14, 1.60, 2.28, 2.74, 3.20)
+IDENT_OUT = (89.71, 89.94, 90.28, 90.51, 90.76)
 
 
-def loop_ident(t, poses, dancers):
+def loop_ident(t, poses, dancers, hits=IDENT_IN):
     # Evaluate the same motion on both sides of the wrap, including the frame at zero.
     turn = math.tau * (t % IDENT_PERIOD) / IDENT_PERIOD
     swing = math.sin(turn)
     music_phase = 8 * turn
     pulse = (1 + math.cos(music_phase)) / 2
+    impacts = [(i, t-hit) for i, hit in enumerate(hits) if 0 <= t-hit < .24]
+    strike = max(((1-age/.24)**2 for _, age in impacts), default=0)
     set_art = Image.new('RGB',(W,H),'#e62788')
     d = ImageDraw.Draw(set_art)
     for i in range(-4,10):
@@ -411,15 +416,35 @@ def loop_ident(t, poses, dancers):
         x = 70 + 102 * i
         height = 28 + 40 * abs(math.sin(turn * 4 + i * .79))
         d.rectangle((x, 686-height, x+67, 686), fill=colors[i % 4], outline='#331649', width=4)
+    for side in (-1, 1):
+        for i in range(7):
+            y = 172 + i*47 + 13*math.sin(turn*2-i*.6)
+            x = W/2 + side*(448 - 12*math.cos(turn+i*.3))
+            reach = 33 + 85*strike
+            profile = [(x+side*55,y-24), (x,y-24), (x-side*reach,y),
+                       (x,y+24), (x+side*55,y+24)]
+            d.polygon(profile, fill=colors[(i+int(strike*3)) % 4], outline='#331649', width=4)
+            d.line((x-side*6,y-16,x-side*(reach-12),y),fill='#fff5ca',width=3)
+    for index, age in impacts:
+        side = -1 if index % 2 else 1
+        travel = age/.24
+        for i in range(4):
+            x = W/2 + side*(142 + travel*350 + i*43)
+            y = 126 + i*86 + math.sin(turn+i)*26
+            burst(d,x,y,23+(1-travel)*42,colors[(index+i)%4],'#331649',turn+i)
     layer = Image.new('RGBA',(W,H))
-    dancers[0].perform(layer,175+31*swing,629,412,turn*4,'closed','jab',pulse)
-    dancers[1].perform(layer,790-30*swing,608,390,turn*4+math.pi,'closed','slide',pulse)
-    place(layer,poses['closed'],480+32*swing,40-27*pulse,745,-4*swing,True)
+    dancers[0].perform(layer,175+31*swing,629,412+round(27*strike),turn*4,'closed','jab',pulse)
+    dancers[1].perform(layer,790-30*swing,608,390+round(22*strike),turn*4+math.pi,'closed','slide',pulse)
+    place(layer,poses['closed'],480+32*swing,40-27*pulse-28*strike,745+round(49*strike),-4*swing,True)
     d = ImageDraw.Draw(layer)
-    title_y = 572 + 35 * math.sin(turn+.8) - pulse*13
+    title_y = 572 + 35 * math.sin(turn+.8) - pulse*13 - 21*strike
     color = (round(218+31*swing),round(210+40*pulse),round(147+37*math.cos(turn*2)))
-    text(d,(480-41*swing,title_y+7),'GREEN LIGHT FUNK',86,'#36103c','#36103c',8)
-    text(d,(480-41*swing,title_y),'GREEN LIGHT FUNK',86,color,'#36103c',5)
+    size = 86 + round(14*strike)
+    if impacts:
+        tint = colors[impacts[-1][0]%4]
+        text(d,(480-41*swing+4*strike,title_y+13),'GREEN LIGHT FUNK',size,tint,'#36103c',3)
+    text(d,(480-41*swing,title_y+7),'GREEN LIGHT FUNK',size,'#36103c','#36103c',8)
+    text(d,(480-41*swing,title_y),'GREEN LIGHT FUNK',size,color,'#36103c',5)
     text(d,(480-28*swing,title_y+62),'F R O N T - L I N E',23,'#fff2c7','#331649',3,mono=True)
     set_art.paste(layer,(0,0),layer)
     set_art.paste(scanlines(),(0,0),scanlines())
@@ -456,7 +481,9 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     index=next(i for i in range(len(CUTS)-1,-1,-1) if CUTS[i][0]<=t)
     started,kind,mode,label=CUTS[index]
     if mode=='title':
-        return loop_ident(t if index==0 else t-duration,poses,dancers)
+        if index==0:
+            return loop_ident(t,poses,dancers)
+        return loop_ident(t-duration,poses,dancers,tuple(hit-duration for hit in IDENT_OUT))
     rhythm=t/BEAT
     swing=math.sin(math.pi*rhythm)
     pulse=(1+math.cos(math.tau*rhythm))/2
@@ -540,6 +567,15 @@ def frame_at(t, poses, dancers, levels, beats, duration):
         stretched_lyric(frame,sustain,t,bass,attack,accent)
     elif active:
         lyric_overlay(frame,active,t,accent,ink,kind,attack,vocal)
+    if index==1 and 3.66<=t<3.96:
+        lead_in=(t-3.66)/.30
+        d=ImageDraw.Draw(frame)
+        for side in (-1,1):
+            for lane,color in enumerate(('#caff35','#88fcff','#fc9ace')):
+                x=W/2+side*(371+lead_in*152+lane*16)
+                y=538+lane*34
+                d.polygon([(x,y),(x+side*47,y-15),(x+side*67,y+1),(x+side*19,y+16)],
+                          fill=color,outline='#331649',width=4)
     if t-started<.12:
         d=ImageDraw.Draw(frame)
         x=round((t-started)*11200)-140
@@ -580,23 +616,24 @@ def main():
         'ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',str(MASTER),
     ]))
     frames=math.ceil(duration*FPS)
+    video_duration=frames/FPS
     levels=(vocal_levels(args.vocals,frames) if args.vocals else
             json.loads((SOURCE/'vocal-levels.json').read_text()))
     beats=bass_levels(MASTER,frames)
     if args.preview:
         args.preview.mkdir(parents=True,exist_ok=True)
-        for t in (1,4,6,9,10.8,13,18.95,20.55,24,26.6,29,31.9,32.95,33,36,43,45.1,47,49.12,51,55,55.98,59,61.08,62,62.93,63.39,65.83,66.8,67.78,68.2,69.52,71.45,73.64,77,79.8,80.3,81,81.7,82.8,84,87,87.6,91.9):
-            frame_at(t,poses,dancers,levels,beats,duration).save(args.preview/f'frame-{t:05.2f}.jpg')
+        for t in (0,.34,1,2.30,3.73,4,6,9,10.8,13,18.95,20.55,24,26.6,29,31.9,32.95,33,36,43,45.1,47,49.12,51,55,55.98,59,61.08,62,62.93,63.39,65.83,66.8,67.78,68.2,69.52,71.45,73.64,77,79.8,80.3,81,81.7,82.8,84,87,87.6,90.53,91.9,(frames-1)/FPS):
+            frame_at(t,poses,dancers,levels,beats,video_duration).save(args.preview/f'frame-{t:05.2f}.jpg')
         return
     output=PUBLIC/'green-light-funk.mp4'
     staging=output.with_suffix('.rendering.mp4')
     command=['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}',
              '-r',str(FPS),'-i','-','-i',str(MASTER),'-map','0:v','-map','1:a','-c:v','libx264',
-             '-preset','fast','-crf','24','-pix_fmt','yuv420p','-c:a','aac','-b:a','256k',
+             '-preset','fast','-crf','25','-pix_fmt','yuv420p','-c:a','aac','-b:a','256k',
              '-movflags','+faststart',str(staging)]
     with subprocess.Popen(command,stdin=subprocess.PIPE) as encoder:
         for frame in range(frames):
-            encoder.stdin.write(frame_at(frame/FPS,poses,dancers,levels,beats,duration).tobytes())
+            encoder.stdin.write(frame_at(frame/FPS,poses,dancers,levels,beats,video_duration).tobytes())
         encoder.stdin.close()
         if encoder.wait(): raise SystemExit('Video encoding failed')
     staging.replace(output)
