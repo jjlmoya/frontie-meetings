@@ -183,6 +183,30 @@ def start_signal(frame, t, calls):
                            (px+24,yy+13),(px-70,yy+13)],fill=lights[lane],outline=ink,width=3)
 
 
+def chorus_speakers(frame, local, bass, attack):
+    d=ImageDraw.Draw(frame)
+    ink='#231637'
+    d.rounded_rectangle((51,92,336,525),radius=27,fill='#14373c')
+    d.rounded_rectangle((38,83,322,512),radius=27,fill='#384e64',outline='#9affea',width=6)
+    for y,r,tone in ((184,71,'#f8a3d8'),(359,111,'#77f9ee')):
+        x=180
+        cone=r*(.54+.43*bass)+9*attack
+        d.ellipse((x-r,y-r,x+r,y+r),fill=ink,outline='#8584af',width=5)
+        d.ellipse((x-cone,y-cone,x+cone,y+cone),fill='#5b5685',outline=tone,width=5)
+        cap=18+12*bass+13*attack
+        d.ellipse((x-cap,y-cap,x+cap,y+cap),fill=tone,outline='#252341',width=4)
+        for i in range(3):
+            u=(local*2.7+i/3)%1
+            width=r+46+u*345
+            height=r*.47+48*u
+            d.arc((x-width,y-height,x+width,y+height),-52,52,
+                  fill=NEON[i],width=2+round(9*(1-u)*max(bass,attack)))
+    for i in range(9):
+        x=76+i*24
+        fill=NEON[min(i//3,2)] if i<round(max(attack,bass)*9) else '#51486c'
+        d.rectangle((x,483,x+15,494),fill=fill,outline=ink,width=2)
+
+
 def impact_fx(frame, beat, attack):
     """Accent the measured kick with short, expanding marks at the picture edges."""
     if attack < .23:

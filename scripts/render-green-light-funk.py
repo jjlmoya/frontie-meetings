@@ -10,7 +10,7 @@ import subprocess
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
-from green_light_funk_fx import HERO_WORDS, back_fx, color_splits, echo_cast, edge_fx, impact_fx, instrumental_fill, signal_sequence, start_signal
+from green_light_funk_fx import HERO_WORDS, back_fx, chorus_speakers, color_splits, echo_cast, edge_fx, impact_fx, instrumental_fill, signal_sequence, start_signal
 from green_light_funk_sets import COLORS, branch_conveyor, broadcast_deck, burst, control_reels, dispatch_console, foreground, groove_record, key_stage, move_runway, scenery, stage_synth, timed_details
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,7 +54,9 @@ for phrase in phrases:
         phrase[:2]=[['Frontline,',phrase[0][1],phrase[1][2]]]
 words = [word for phrase in phrases for word in phrase]
 HEY_CALLS = next(phrase for phrase in phrases if phrase[0][0]=='Hey')
-START_CALLS = next(phrase[:3] for phrase in phrases if phrase[0][1]==20.06)
+FIRST_CHORUS = next(phrase for phrase in phrases if phrase[0][1]==20.06)
+START_CALLS = FIRST_CHORUS[:3]
+BASS_CALLS = FIRST_CHORUS[3:]
 DISPATCH_VERSES = dict(zip((7,15,20),(
     (tuple(zip(phrase[:i:2],phrase[1:i:2])),phrase[i:])
     for phrase in phrases if phrase[0][0]=='Code' and phrase[1][0]=='it,'
@@ -518,6 +520,34 @@ def hey_callouts(frame, t):
         text(d,(x,y),'HEY',round(69+27*pop),ink,'#fff3c5' if t<end else tone,3)
 
 
+def bass_chorus_lyric(frame, t, bass, attack):
+    d=ImageDraw.Draw(frame)
+    ink='#261539'
+    (_,bass_at,_),(_,up_at,_),(_,whoa_at,_)=BASS_CALLS
+    if t>=whoa_at:
+        launch=max(0,1-(t-whoa_at)/.35)
+        y=603-31*launch
+        d.polygon([(76,y-36),(845,y-89),(892,y+44),(96,y+58)],fill='#fd8aca',outline=ink,width=7)
+        for i in range(5):
+            x=124+i*169
+            d.line((x,y+53,x-36,y+73),fill='#ffd864',width=5)
+        text(d,(482,y+6),'WHOA!',round(123+33*launch),ink,'#fff5b7',5)
+        return
+    slam=max(0,1-(t-bass_at)/.24)**2
+    y=600-13*bass-21*slam
+    d.polygon([(110,y-50),(685,y-86),(711,y+54),(132,y+64)],fill='#251b46',outline='#72fde8',width=6)
+    size=round(132+20*bass+18*max(attack,slam))
+    text(d,(395+9*bass,y+10),'BASS',size,'#a5549e',ink,9)
+    text(d,(395,y),'BASS',size,'#83fff4',ink,6)
+    if t>=up_at:
+        lift=min(1,(t-up_at)/.27)
+        x=765
+        y=636-153*(1-(1-lift)**2)
+        d.polygon([(x-73,y-16),(x,y-114),(x+73,y-16),(x+51,y-16),
+                   (x+51,y+59),(x-51,y+59),(x-51,y-16)],fill='#e8fd54',outline=ink,width=6)
+        text(d,(x,y+7),'UP!',83,ink,'#fff6b8',3)
+
+
 def rolling_lyric(frame, progress, bass):
     d=ImageDraw.Draw(frame)
     ink='#281338'
@@ -605,6 +635,10 @@ def bass_levels(path, frames):
                   for i in range(frames)])
     floor,peak=np.percentile(rms,[25,95])
     bass = np.clip((rms-floor)/max(peak-floor,.01),0,1)
+    # The first chorus has a quieter low end than the later drop.
+    start,end=round(BASS_CALLS[0][1]*FPS),round(BASS_CALLS[-1][2]*FPS)
+    chorus_floor,chorus_peak=np.percentile(rms[start:end],[10,95])
+    chorus_bass=np.clip((rms-chorus_floor)/max(chorus_peak-chorus_floor,.001),0,1)
     # Detect the rising edge against the preceding 100 ms of bass.
     padded = np.pad(rms,(3,0),mode='edge')
     past = np.minimum.reduce([padded[i:i+frames] for i in range(3)])
@@ -616,7 +650,7 @@ def bass_levels(path, frames):
         if i and power < peaks[i-1]:
             continue
         attack[i:i+6] = np.maximum(attack[i:i+6],power*np.array([1,.72,.48,.30,.15,.06])[:frames-i])
-    return np.column_stack((bass,attack))
+    return np.column_stack((bass,attack,chorus_bass))
 
 
 def beat_color(set_art, index, rhythm, bass, attack):
@@ -732,14 +766,18 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     swing=math.sin(math.pi*rhythm)
     pulse=(1+math.cos(math.tau*rhythm))/2
     frame_index=min(len(beats)-1,round(t*FPS))
-    bass,attack=(float(value) for value in beats[frame_index])
+    bass,attack,chorus_bass=(float(value) for value in beats[frame_index])
     vocal=min(1,levels[min(len(levels)-1,frame_index)]/.14)
     set_art=scenery(kind,rhythm,bass,text)
     timed_details(set_art,index,t-started,rhythm,bass,text)
     set_art=beat_color(set_art,index,rhythm,bass,attack)
     back_fx(set_art,kind,rhythm,bass)
+    bass_chorus=index==5 and t>=BASS_CALLS[0][1]
     if index==5:
-        start_signal(set_art,t,START_CALLS)
+        if bass_chorus:
+            chorus_speakers(set_art,t-BASS_CALLS[0][1],chorus_bass,attack)
+        else:
+            start_signal(set_art,t,START_CALLS)
     if index==10:
         run=max(0,t-LIVE_AT)
         heat=min(1,max(0,(t-HEAT_AT)/.15))
@@ -793,6 +831,8 @@ def frame_at(t, poses, dancers, levels, beats, duration):
         height=round(844+close*122+39*bass+18*pulse+48*attack)
         tilt=(3.1 if index%2 else -3.1)*swing
         punch=control*(.5+.5*math.sin(control*math.tau*2))
+        if bass_chorus:
+            punch=.39*chorus_bass+.60*attack
         if dispatch:
             punch=max(((1-(t-confirm)/.21)**2 for _,(_,confirm,_) in dispatch[0]
                        if confirm<=t<confirm+.21),default=0)
@@ -852,17 +892,19 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     hit=next(((word,(t-start)/.41,i%2) for i,(word,start) in indexed_callouts
               if start<=t<start+.41),None)
     if hit and ((index in (5,17,18) and hit[0]=='go') or (index==4 and hit[0]=='hey')
-                or (dispatch and hit[0]=='ship')):
+                or (bass_chorus and hit[0]=='bass') or (dispatch and hit[0]=='ship')):
         hit=None
     edge_fx(frame,kind,rhythm,bass,hit,text)
     impact_fx(frame,rhythm,attack)
     if sparks:
         clap_sparks(frame,centers,sparks)
     active=next((phrase for phrase in phrases if phrase[0][1]-.1<=t<=phrase[-1][2]+.16
-                 and (index not in (5,10,13) or phrase[0][1]>=started)),None)
+                 and (index not in (5,6,10,13) or phrase[0][1]>=started)),None)
     sustain=next((span for span in SUSTAINS if span[0]<=t<span[1]),None)
     if HEY_CALLS[0][1]<=t<HEY_CALLS[-1][2]:
         hey_callouts(frame,t)
+    elif bass_chorus:
+        bass_chorus_lyric(frame,t,chorus_bass,attack)
     elif move and t<27.12:
         move_lyric(frame,move,attack)
     elif groove_live:
