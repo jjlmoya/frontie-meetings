@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from green_light_funk_fx import HERO_WORDS, back_fx, color_splits, echo_cast, edge_fx, impact_fx, instrumental_fill, signal_sequence
-from green_light_funk_sets import COLORS, branch_conveyor, burst, control_reels, dispatch_console, foreground, groove_record, key_stage, move_runway, scenery, timed_details
+from green_light_funk_sets import COLORS, branch_conveyor, burst, control_reels, dispatch_console, foreground, groove_record, key_stage, move_runway, scenery, stage_synth, timed_details
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'scripts/assets/green-light-funk'
@@ -72,6 +72,8 @@ DROP_BEAT = 61.08
 MOVE_CUE = (26.27, 26.92, 'M', 'VE')
 GROOVE_CUE = (30.91, 33.82, 'GR', 'VE')
 GROOVE_ACCENTS = (32.50, 32.72, 32.96, 33.18, 33.53, 33.76)
+# Mid-band attacks in the master, arranged as alternating left and right taps.
+KEY_ACCENTS = ((34.45,35.04,35.49,35.95,36.40,37.10),(34.80,35.26,35.72,36.17,36.65,37.57))
 ROLL_CUE = (44.73, 45.39, 'R', 'LL')
 CONTROL_CUE = (48.47, 49.92, 'CONTR', 'L')
 # Hand-picked sustained vowels, based on the isolated voice. The shorter
@@ -232,6 +234,32 @@ class Dancer:
             self.draw_part(frame,'torso',x,top,scale,-2*sway,dx=chest,dy=dip)
         self.draw_part(frame,'head',x,top,scale,6*sway,dx=chest*1.22,dy=dip,shape=shape)
 
+    def play_keys(self,frame,t,shape):
+        scale=.55
+        x=480+8*math.sin(t*7)
+        y=17
+        strikes=[max(((1-(t-hit)/.19)**2 for hit in hand if hit<=t<hit+.19),default=0)
+                 for hand in KEY_ACCENTS]
+        wrists=[]
+        for side,sign,strength in zip(('left','right'),(-1,1),strikes):
+            angle=sign*(7-23*strength)
+            sleeve=side+' sleeve'
+            paw=side+' paw'
+            shoulder=self.layers[sleeve][0]
+            wrist=self.layers[paw][0]
+            vx,vy=(wrist[i]-shoulder[i] for i in (0,1))
+            angle=round(angle)
+            r=math.radians(angle)
+            dx=(math.cos(r)*vx+math.sin(r)*vy-vx)*scale
+            dy=(-math.sin(r)*vx+math.cos(r)*vy-vy)*scale
+            self.draw_part(frame,sleeve,x,y,scale,angle)
+            wrists.append((paw,angle,dx,dy,x+(wrist[0]-512)*scale+dx,strength))
+        self.draw_part(frame,'torso',x,y,scale,0)
+        self.draw_part(frame,'head',x,y,scale,5*(strikes[1]-strikes[0]),shape=shape)
+        stage_synth(frame,[(finger,strength) for _,_,_,_,finger,strength in wrists])
+        for paw,angle,dx,dy,_,_ in wrists:
+            self.draw_part(frame,paw,x,y,scale,angle,dx=dx,dy=dy)
+
 
 def vocal_levels(path, frames):
     raw=subprocess.check_output(['ffmpeg','-v','error','-i',str(path),'-ac','1','-ar','12000','-f','f32le','-'])
@@ -266,7 +294,7 @@ LYRIC_ACCENTS = {
 }
 
 
-def lyric_overlay(frame, phrase, t, accent, ink, kind, attack, vocal):
+def lyric_overlay(frame, phrase, t, accent, ink, kind, attack, vocal, under_instrument=False):
     d=ImageDraw.Draw(frame)
     split=next((i for i in range(3,len(phrase)-2) if phrase[i-1][0].endswith(',')),len(phrase)//2)
     rows=[phrase] if len(phrase)<=5 else [phrase[:split],phrase[split:]]
@@ -277,12 +305,16 @@ def lyric_overlay(frame, phrase, t, accent, ink, kind, attack, vocal):
         labels=[w.upper().replace('FRONTLINE','FRONT-LINE') for w,_,_ in row]
         single=len(phrase)==1
         size=140 if single else 76 if len(rows)==1 else 64
+        if under_instrument:
+            size=min(size,52)
         spacing=25 if len(row)<=4 else 20
         while sum(face(size).getlength(w)+spacing for w in labels)>W-116:
             size-=1
         widths=[face(size).getlength(w)+spacing for w in labels]
         x=(W-sum(widths))/2
         y=600 if single else 618 if len(rows)==1 else 551+row_i*74
+        if under_instrument:
+            y=613+row_i*63
         if kind in ('tape-deck','server'):
             d.polygon([(x-26,y-28),(W-x+28,y-36),(W-x+11,y+34),(x-34,y+33)],
                       fill='#101626',outline='#e2dce8',width=2)
@@ -711,7 +743,9 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     sparks=[]
     centers=[]
     steps=[]
-    if mode=='portrait':
+    if index==9:
+        dancers[0].play_keys(frame,t,shape)
+    elif mode=='portrait':
         side=-1 if index in (1,9,10,14,19) else 1
         center=480+side*(135 if kind=='shop' else 97)
         local=t-started
@@ -774,7 +808,8 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     if steps:
         key_stage(set_art,rhythm,bass,attack,steps,text)
     echo_cast(set_art,frame,kind,attack,bass)
-    foreground(frame,kind,rhythm,bass,text)
+    if index!=9:
+        foreground(frame,kind,rhythm,bass,text)
     hit=next(((word,(t-start)/.41,i%2) for i,(word,start) in indexed_callouts
               if start<=t<start+.41),None)
     if hit and ((index in (17,18) and hit[0]=='go') or (dispatch and hit[0]=='ship')):
@@ -801,7 +836,7 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     elif dispatch and active:
         lyric_overlay(frame,dispatch[1],t,accent,ink,kind,attack,vocal)
     elif active:
-        lyric_overlay(frame,active,t,accent,ink,kind,attack,vocal)
+        lyric_overlay(frame,active,t,accent,ink,kind,attack,vocal,under_instrument=index==9)
     if index==1 and 3.66<=t<3.96:
         lead_in=(t-3.66)/.30
         d=ImageDraw.Draw(frame)

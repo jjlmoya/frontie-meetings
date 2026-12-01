@@ -99,7 +99,7 @@ def scenery(kind, beat, bass, text):
                 live=(col+row*2-int(beat*2))%9 in (0,1)
                 box(d,(x,y,x+88,y+80),'#ecbb72' if live else '#a64963','#381a49',9,4)
                 box(d,(x+4,y-8,x+84,y+63),accent if live else '#ffd6aa','#66294c',9,3)
-                text(d,(x+44,y+22),('F1','ESC','GO','TAB','⌘','DEL')[(col+row)%6],20,'#4b2144',mono=True)
+                text(d,(x+44,y+22),('F1','ESC','GO','TAB','ALT','DEL')[(col+row)%6],20,'#4b2144',mono=True)
         d.polygon([(0,522),(960,478),(960,720),(0,720)],fill='#502450')
         for i in range(18):
             x=i*68-60
@@ -340,6 +340,33 @@ def groove_record(frame, progress, strike):
                    (px-side*8,py+21)],fill=colors[1],outline=ink,width=4)
         if strike>.1:
             burst(d,px-side*14,py+22,16+42*strike,colors[2],ink,progress*7)
+
+
+def stage_synth(frame, notes):
+    d=ImageDraw.Draw(frame)
+    ink='#271536'
+    lights=('#d6ff4f','#f97bd9','#84fcff')
+    case=[(180,447),(778,447),(837,567),(124,567)]
+    d.polygon([(x+7,y+14) for x,y in case],fill='#261f38')
+    d.polygon(case,fill='#49335e',outline='#fff2ae',width=4)
+    d.polygon([(193,456),(767,456),(781,483),(178,483)],fill='#241838',outline='#bd94b5',width=2)
+    for i in range(13):
+        x=199+44*i
+        tint=lights[i%3] if any(abs(x-finger)<25 and force>.26 for finger,force in notes) else '#655370'
+        box(d,(x-10,461,x+12,475),tint,ink,3,2)
+    for i in range(17):
+        rear=190+34*i
+        front=151+39*i
+        force=max((strength for x,strength in notes if front<=x<front+39),default=0)
+        shade=lights[i%3] if force>.20 else '#fff0d4'
+        top=486+round(5*force)
+        d.polygon([(rear,top),(rear+32,top),(front+38,553),(front,553)],fill=shade,outline=ink,width=2)
+    for i in range(16):
+        if i%7 in (2,6):
+            continue
+        rear=190+34*i
+        front=151+39*i
+        d.polygon([(rear+22,486),(rear+42,486),(front+47,522),(front+25,522)],fill='#2b2041',outline='#664d71',width=2)
 
 
 def dispatch_console(frame, kind, t, pairs, text):
