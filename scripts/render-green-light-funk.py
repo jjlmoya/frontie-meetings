@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from green_light_funk_fx import HERO_WORDS, back_fx, chorus_speakers, color_splits, echo_cast, edge_fx, impact_fx, instrumental_fill, signal_sequence, start_signal
-from green_light_funk_sets import COLORS, branch_conveyor, broadcast_deck, burst, control_reels, dispatch_console, foreground, groove_record, key_stage, move_runway, scenery, stage_synth, timed_details
+from green_light_funk_sets import COLORS, branch_conveyor, broadcast_deck, burst, control_reels, dispatch_console, foreground, groove_record, key_stage, move_runway, scenery, stage_synth, timed_details, tunnel_bridge
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'scripts/assets/green-light-funk'
@@ -69,7 +69,7 @@ FINAL_GO_GROUPS = tuple(
     tuple((start,end) for word,start,end in phrase if word.lower().rstrip(',!')=='go')
     for phrase in phrases if phrase[0][1] in (64.18,68.6)
 )
-INSTRUMENTAL_FILLS = ((10.40, 11.48, 0), (86.89, 88.30, 2))
+INSTRUMENTAL_FILLS = ((86.89, 88.30, 2),)
 # Isolated accompaniment shows the two snare attacks on the breakdown.
 CLAP_BEATS = (62.93, 63.39)
 DROP_BEAT = 61.08
@@ -78,6 +78,7 @@ GROOVE_CUE = (30.91, 33.82, 'GR', 'VE')
 GROOVE_ACCENTS = (32.50, 32.72, 32.96, 33.18, 33.53, 33.76)
 # Mid-band attacks in the master, arranged as alternating left and right taps.
 KEY_ACCENTS = ((34.45,35.04,35.49,35.95,36.40,37.10),(34.80,35.26,35.72,36.17,36.65,37.57))
+TUNNEL_ACCENTS = (10.36, 10.82, 11.28, 11.74, 12.20, 12.66)
 LIVE_AT, HEAT_AT = 39.06, 40.92
 ROLL_CUE = (44.73, 45.39, 'R', 'LL')
 CONTROL_CUE = (48.47, 49.92, 'CONTR', 'L')
@@ -772,6 +773,13 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     timed_details(set_art,index,t-started,rhythm,bass,text)
     set_art=beat_color(set_art,index,rhythm,bass,attack)
     back_fx(set_art,kind,rhythm,bass)
+    tunnel_live=index==2 and t>=TUNNEL_ACCENTS[0]
+    tunnel_strike=0
+    if tunnel_live:
+        step=sum(hit<=t for hit in TUNNEL_ACCENTS)-1
+        elapsed=t-TUNNEL_ACCENTS[step]
+        tunnel_strike=max(0,1-elapsed/.24)**2
+        tunnel_bridge(set_art,t-TUNNEL_ACCENTS[0],step,tunnel_strike)
     bass_chorus=index==5 and t>=BASS_CALLS[0][1]
     if index==5:
         if bass_chorus:
@@ -871,6 +879,11 @@ def frame_at(t, poses, dancers, levels, beats, duration):
             floor=681 if i==0 else 647
             height=576 if i==0 else 535
             hop=0
+            if tunnel_live:
+                choreography=('slide','jump')[i]
+                x+=(2*i-1)*31*tunnel_strike
+                phase+=(1-2*i)*tunnel_strike
+                hop=round(49*tunnel_strike*i)
             if index==8:
                 choreography=('slide','jump')[i]
                 x+=(1-2*i)*37*groove_strike
@@ -882,7 +895,7 @@ def frame_at(t, poses, dancers, levels, beats, duration):
                 steps.append((planted,floor,.30+.47*attack+.23*abs(weight)))
                 choreography='jump' if math.floor(rhythm)%4 in (2,3) else 'slide'
             d.ellipse((x-110,floor-8,x+110,floor+10),fill='#231136')
-            dancer.perform(frame,x,floor-hop,height,phase,shape,choreography,max(bass,groove_strike),clap,drop)
+            dancer.perform(frame,x,floor-hop,height,phase,shape,choreography,max(bass,groove_strike,tunnel_strike),clap,drop)
             centers.append((x,floor-height*.465))
     if steps:
         key_stage(set_art,rhythm,bass,attack,steps,text)

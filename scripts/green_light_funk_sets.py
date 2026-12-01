@@ -312,6 +312,40 @@ def move_runway(frame, beat, wave):
                        (x-side*10,y)],fill=colors[(i+int(wave*3))%3],outline='#221743',width=4)
 
 
+def tunnel_bridge(frame, travel, step, strike):
+    d=ImageDraw.Draw(frame)
+    palette=('#94fff2','#f279c9','#fadb73','#d4fc5e')
+    trim=palette[step%4]
+    violet='#29194b'
+    horizon=392
+    center=480+27*math.sin(travel*4)
+    d.polygon([(center-81,horizon),(center+81,horizon),(W,720),(0,720)],
+              fill='#201745',outline='#6957a0',width=3)
+    for column in range(-4,5):
+        near=480+column*141
+        far=center+column*18
+        d.line((far,horizon,near,720),fill='#605195',width=3)
+    for i in range(10):
+        depth=((i+(travel*1.6)%1)/10)**2
+        y=horizon+depth*(720-horizon)
+        span=81+depth*540
+        d.line((center-span,y,center+span,y),fill=trim if i%3==step%3 else '#7856a0',width=3+round(5*depth))
+    for i in range(8):
+        depth=((i+(travel*.92)%1)/8)**1.75
+        width=76+depth*(560+60*strike)
+        height=47+depth*365
+        base=horizon+depth*171
+        arch=[(center-width,base),(center-width,base-height*.62),(center-width*.64,base-height),
+              (center+width*.64,base-height),(center+width,base-height*.62),(center+width,base)]
+        d.line(arch,fill=violet,width=8+round(31*depth),joint='curve')
+        d.line(arch,fill=palette[(i+step)%4],width=3+round(depth*(6+9*strike)),joint='curve')
+        for side in (-1,1):
+            x=center+side*width
+            y=base-height*.61
+            r=5+depth*22
+            d.polygon([(x,y-r),(x+side*r,y),(x,y+r),(x-side*r,y)],fill=trim,outline=violet,width=3)
+
+
 def groove_record(frame, progress, strike):
     d=ImageDraw.Draw(frame)
     colors=('#5cfceb','#ff68c8','#fbe574','#c9fc46')
