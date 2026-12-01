@@ -57,6 +57,9 @@ callouts = [(word.lower().strip('!.,'),start) for word,start,_ in words
             if word.lower().strip('!.,') in HERO_WORDS]
 indexed_callouts = tuple(reversed(tuple(enumerate(callouts))))
 INSTRUMENTAL_FILLS = ((10.40, 11.48), (32.35, 33.65), (86.89, 88.30))
+# Isolated accompaniment shows the two snare attacks on the breakdown.
+CLAP_BEATS = (62.93, 63.39)
+DROP_BEAT = 61.08
 # Hand-picked sustained vowels, based on the isolated voice. The shorter
 # recurrences of these words use their regular karaoke timing.
 SUSTAINS = (
@@ -170,19 +173,22 @@ class Dancer:
         y=top+pivot[1]*scale+dy
         frame.alpha_composite(canvas,(round(x-canvas.width/2),round(y-canvas.height/2)))
 
-    def perform(self,frame,x,floor,height,phase,shape='closed',step='bounce',accent=0):
+    def perform(self,frame,x,floor,height,phase,shape='closed',step='bounce',accent=0,clap=0,drop=0):
         scale=height/1536
         top=floor-height
         sway=math.sin(phase)
         back=math.cos(phase)
         chest=sway*(30 if step=='slide' else 17)*scale
-        dip=(1-abs(sway))*(33 if step=='bounce' else 17)*scale
+        dip=((1-abs(sway))*(33 if step=='bounce' else 17)+64*drop)*scale
         hop=max(0,math.sin(phase*2))*(28 if step=='jump' else 0)*scale
         top-=hop
         for side,sign in [('left',-1),('right',1)]:
             lift=max(0,sign*back)*(40 if step in ("slide","jump") else 24)*scale
             self.draw_part(frame,side+' shoe',x,top,scale,sign*4*back,dy=-lift)
             self.draw_part(frame,side+' leg',x,top,scale,sign*1.1*sway,dx=chest*.20,dy=-lift*.56)
+        front_arms=clap>.08
+        if front_arms:
+            self.draw_part(frame,'torso',x,top,scale,-2*sway,dx=chest,dy=dip)
         for side,sign in [('left',-1),('right',1)]:
             if step=='jab':
                 angle=sign*(6+28*max(0,sway*sign))+8*back
@@ -193,15 +199,23 @@ class Dancer:
             else:
                 angle=sway*10+sign*(9+19*back)
             angle+=sign*5*accent
+            if clap:
+                angle=angle*(1-clap)-sign*56*clap
             joint=self.layers[side+' sleeve'][0]
             wrist=self.layers[side+' paw'][0]
             r=math.radians(angle)
             vx=wrist[0]-joint[0]; vy=wrist[1]-joint[1]
             dx=(math.cos(r)*vx+math.sin(r)*vy-vx)*scale
             dy=(-math.sin(r)*vx+math.cos(r)*vy-vy)*scale
-            self.draw_part(frame,side+' paw',x,top,scale,angle+sign*sway*12,dx=chest+dx,dy=dip+dy)
-            self.draw_part(frame,side+' sleeve',x,top,scale,angle,dx=chest,dy=dip)
-        self.draw_part(frame,'torso',x,top,scale,-2*sway,dx=chest,dy=dip)
+            paw_angle=angle+sign*sway*12*(1-clap)
+            if front_arms:
+                self.draw_part(frame,side+' sleeve',x,top,scale,angle,dx=chest,dy=dip)
+                self.draw_part(frame,side+' paw',x,top,scale,paw_angle,dx=chest+dx,dy=dip+dy)
+            else:
+                self.draw_part(frame,side+' paw',x,top,scale,paw_angle,dx=chest+dx,dy=dip+dy)
+                self.draw_part(frame,side+' sleeve',x,top,scale,angle,dx=chest,dy=dip)
+        if not front_arms:
+            self.draw_part(frame,'torso',x,top,scale,-2*sway,dx=chest,dy=dip)
         self.draw_part(frame,'head',x,top,scale,6*sway,dx=chest*1.22,dy=dip,shape=shape)
 
 
@@ -408,6 +422,32 @@ def loop_ident(t, poses, dancers):
     return set_art
 
 
+def breakdown_pose(t):
+    drop_age=t-DROP_BEAT
+    drop=max(0,1-abs(drop_age)/(.12 if drop_age<0 else .30))**1.5
+    ages=[t-hit for hit in CLAP_BEATS]
+    clap=max(max(0,1-abs(age)/(.16 if age<0 else .19))**1.6 for age in ages)
+    sparks=[age/.26 for age in ages if 0<=age<.26]
+    return drop,clap,sparks
+
+
+def clap_sparks(frame, centers, sparks):
+    d=ImageDraw.Draw(frame)
+    for x,y in centers:
+        for progress in sparks:
+            radius=12+progress*101
+            color=('#fff1aa','#95ffe0','#f723ae')[min(2,int(progress*3))]
+            d.ellipse((x-radius,y-radius,x+radius,y+radius),outline=color,
+                      width=max(1,round(10*(1-progress))))
+            for ray in range(7):
+                angle=ray*math.tau/7+.22
+                start=radius+7
+                end=start+27*(1-progress)
+                d.line((x+start*math.cos(angle),y+start*math.sin(angle),
+                        x+end*math.cos(angle),y+end*math.sin(angle)),
+                       fill=color,width=max(1,round(5*(1-progress))))
+
+
 def frame_at(t, poses, dancers, levels, beats, duration):
     index=next(i for i in range(len(CUTS)-1,-1,-1) if CUTS[i][0]<=t)
     started,kind,mode,label=CUTS[index]
@@ -429,6 +469,8 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     shape=lips(t,levels)
     mouth=poses[shape]
     d=ImageDraw.Draw(frame)
+    sparks=[]
+    centers=[]
     if mode=='portrait':
         side=-1 if index in (1,9,10,14,19) else 1
         center=480+side*(135 if kind=='shop' else 97)
@@ -454,18 +496,23 @@ def frame_at(t, poses, dancers, levels, beats, duration):
         place(frame,mouth,480-29*swing,31-24*pulse,810+round(29*bass+45*attack),3.7*swing,True)
     else:
         choreography={'disco':'jump','keyboard':'slide','tunnel':'jab'}.get(kind,'bounce')
+        drop,clap,sparks=breakdown_pose(t) if index==16 else (0,0,[])
         for i,dancer in enumerate(dancers):
             phase=math.pi*rhythm+math.pi*i+started
             x=480+(2*i-1)*205+52*math.sin(phase/2)
             floor=681 if i==0 else 647
             d.ellipse((x-110,floor-8,x+110,floor+10),fill='#231136')
-            dancer.perform(frame,x,floor,576 if i==0 else 535,phase,shape,choreography,bass)
+            height=576 if i==0 else 535
+            dancer.perform(frame,x,floor,height,phase,shape,choreography,bass,clap,drop)
+            centers.append((x,floor-height*.465))
     echo_cast(set_art,frame,kind,attack,bass)
     foreground(frame,kind,rhythm,bass,text)
     hit=next(((word,(t-start)/.41,i%2) for i,(word,start) in indexed_callouts
               if start<=t<start+.41),None)
     edge_fx(frame,kind,rhythm,bass,hit,text)
     impact_fx(frame,rhythm,attack)
+    if sparks:
+        clap_sparks(frame,centers,sparks)
     active=next((phrase for phrase in phrases if phrase[0][1]-.1<=t<=phrase[-1][2]+.16),None)
     sustain=next((span for span in SUSTAINS if span[0]<=t<span[1]),None)
     if sustain:
@@ -517,7 +564,7 @@ def main():
     beats=bass_levels(MASTER,frames)
     if args.preview:
         args.preview.mkdir(parents=True,exist_ok=True)
-        for t in (1,4,6,9,10.8,13,18.95,20.55,24,26.6,29,31.9,32.95,33,36,43,45.1,47,49.12,51,55,55.98,59,62,65.8,69,73.64,77,79.8,81,82.8,84,87,87.6,91.9):
+        for t in (1,4,6,9,10.8,13,18.95,20.55,24,26.6,29,31.9,32.95,33,36,43,45.1,47,49.12,51,55,55.98,59,61.08,62,62.93,63.39,65.8,69,73.64,77,79.8,81,82.8,84,87,87.6,91.9):
             frame_at(t,poses,dancers,levels,beats,duration).save(args.preview/f'frame-{t:05.2f}.jpg')
         return
     output=PUBLIC/'green-light-funk.mp4'
