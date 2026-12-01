@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from green_light_funk_fx import HERO_WORDS, back_fx, color_splits, echo_cast, edge_fx, impact_fx, instrumental_fill, signal_sequence
-from green_light_funk_sets import COLORS, branch_conveyor, burst, dispatch_console, foreground, key_stage, scenery, timed_details
+from green_light_funk_sets import COLORS, branch_conveyor, burst, control_reels, dispatch_console, foreground, key_stage, scenery, timed_details
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'scripts/assets/green-light-funk'
@@ -35,7 +35,7 @@ CUTS = [
     (37.72, 'tape-deck', 'portrait', 'LIVE'),
     (41.46, 'merge', 'trio', 'MERGE'),
     (45.43, 'server', 'portrait', 'ONE TEAM'),
-    (49.48, 'signals', 'trio', 'GREEN LIGHT'),
+    (49.98, 'signals', 'trio', 'GREEN LIGHT'),
     (52.7, 'vinyl', 'portrait', 'MOVE'),
     (57.58, 'shop', 'portrait', 'SHIP IT'),
     (60.7, 'disco', 'dance', 'BASS'),
@@ -70,13 +70,14 @@ INSTRUMENTAL_FILLS = ((10.40, 11.48), (32.35, 33.65), (86.89, 88.30))
 CLAP_BEATS = (62.93, 63.39)
 DROP_BEAT = 61.08
 ROLL_CUE = (44.73, 45.39, 'R', 'LL')
+CONTROL_CUE = (48.47, 49.92, 'CONTR', 'L')
 # Hand-picked sustained vowels, based on the isolated voice. The shorter
 # recurrences of these words use their regular karaoke timing.
 SUSTAINS = (
     (26.27, 26.92, 'M', 'VE'),
     (30.91, 33.82, 'GR', 'VE'),
     ROLL_CUE,
-    (48.51, 49.87, 'CONTR', 'L'),
+    CONTROL_CUE,
     (78.86, 83.16, 'GR', 'VE'),
 )
 
@@ -424,6 +425,50 @@ def rolling_lyric(frame, progress, bass):
         text(d,(851,621),'LL',89,'#fff0cb',ink,4)
 
 
+def control_lyric(frame, progress, vocal):
+    d=ImageDraw.Draw(frame)
+    ink='#201533'
+    colors=('#5cfbe4','#f675d7','#d1fb45','#ffe18e')
+    release=max(0,(progress-.86)/.14)
+    amplitude=(13+23*progress+9*vocal)*(1-release)
+
+    def cable_y(x):
+        u=(x-38)/884
+        return 602+math.sin(math.pi*u)*math.sin(u*math.tau*1.6-progress*22)*amplitude
+
+    path=[(x,cable_y(x)) for x in range(38,923,8)]
+    d.line([(x,y+8) for x,y in path],fill='#151229',width=32,joint='curve')
+    d.line(path,fill=ink,width=45,joint='curve')
+    d.line(path,fill=colors[0],width=9,joint='curve')
+    d.line([(x,y-8) for x,y in path],fill=colors[1],width=4,joint='curve')
+    for x in (38,922):
+        d.rounded_rectangle((x-14,572,x+14,632),radius=6,fill='#a38dc3',outline=ink,width=4)
+        d.rectangle((x-8,585,x+8,616),fill=colors[2])
+    text(d,(197,cable_y(197)-3),'CONTR',90,'#fff0cc',ink,6)
+    spacing=59
+    stream=progress*1290
+    limit=848 if release else 894
+    for i in range(math.floor(stream/spacing)+1):
+        travel=stream-i*spacing
+        x=358+travel
+        if x>limit:
+            continue
+        y=cable_y(x)
+        shade=colors[i%4]
+        size=round(76+10*math.sin(travel/63)+7*vocal)
+        text(d,(x+4,y+6),'O',size,'#60325e',ink,6)
+        text(d,(x,y),'O',size,shade,ink,4)
+    if release:
+        x=878
+        text(d,(x,602-18*math.sin(release*math.pi)),'L',92,'#fff0cc',ink,6)
+        for i in range(5):
+            angle=i*math.tau/5
+            reach=45+38*release
+            dx,dy=math.cos(angle),math.sin(angle)
+            d.line((x+dx*reach,602+dy*reach,x+dx*(reach+14),602+dy*(reach+14)),
+                   fill=colors[i%4],width=4)
+
+
 def bass_levels(path, frames):
     raw=subprocess.check_output(['ffmpeg','-v','error','-i',str(path),'-af',
                                  'highpass=f=35,lowpass=f=135','-ac','1','-ar','3000','-f','f32le','-'])
@@ -566,8 +611,11 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     set_art=beat_color(set_art,index,rhythm,bass,attack)
     back_fx(set_art,kind,rhythm,bass)
     roll=min(1,max(0,(t-ROLL_CUE[0])/(ROLL_CUE[1]-ROLL_CUE[0]))) if index==11 else 0
+    control=min(1,max(0,(t-CONTROL_CUE[0])/(CONTROL_CUE[1]-CONTROL_CUE[0]))) if index==12 else 0
     if index==11:
         branch_conveyor(set_art,t,rhythm,roll)
+    if index==12:
+        control_reels(set_art,rhythm,control,vocal)
     if index in (17,18):
         calls=FINAL_GO_GROUPS[index-17]
         # Keep the new signalling hardware behind the performers and lyrics.
@@ -596,7 +644,7 @@ def frame_at(t, poses, dancers, levels, beats, duration):
         close=1 if index in (5,10,17,20) else 0
         height=round(844+close*122+39*bass+18*pulse+48*attack)
         tilt=(3.1 if index%2 else -3.1)*swing
-        punch=0
+        punch=control*(.5+.5*math.sin(control*math.tau*2))
         if dispatch:
             punch=max(((1-(t-confirm)/.21)**2 for _,(_,confirm,_) in dispatch[0]
                        if confirm<=t<confirm+.21),default=0)
@@ -648,10 +696,13 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     impact_fx(frame,rhythm,attack)
     if sparks:
         clap_sparks(frame,centers,sparks)
-    active=next((phrase for phrase in phrases if phrase[0][1]-.1<=t<=phrase[-1][2]+.16),None)
+    active=next((phrase for phrase in phrases if phrase[0][1]-.1<=t<=phrase[-1][2]+.16
+                 and (index!=13 or phrase[0][1]>=started)),None)
     sustain=next((span for span in SUSTAINS if span[0]<=t<span[1]),None)
     if roll:
         rolling_lyric(frame,roll,bass)
+    elif control:
+        control_lyric(frame,control,vocal)
     elif sustain:
         stretched_lyric(frame,sustain,t,bass,attack,accent)
     elif dispatch and t<dispatch[1][0][1]-.06:

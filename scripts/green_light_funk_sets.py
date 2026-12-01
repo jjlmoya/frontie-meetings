@@ -258,6 +258,37 @@ def branch_conveyor(frame, t, beat, roll):
                 d.line((x0,y0,x,y),fill=color,width=2+round(4*roll))
 
 
+def control_reels(frame, beat, tension, vocal):
+    d=ImageDraw.Draw(frame)
+    colors=('#5cfbe4','#f675d7','#d1fb45')
+    for side in (-1,1):
+        x=480+side*337
+        y=271 if side<0 else 226
+        radius=71+round(16*tension)
+        box(d,(x-99,y-103,x+99,y+123),'#2d294b','#9387af',15,4)
+        for dx in (-84,84):
+            for dy in (-87,105):
+                d.ellipse((x+dx-4,y+dy-4,x+dx+4,y+dy+4),fill='#e8caac',outline='#423254',width=2)
+        d.ellipse((x-radius,y-radius,x+radius,y+radius),fill='#171631',outline=colors[0],width=5)
+        for ring in range(3):
+            r=radius-13-ring*14
+            d.ellipse((x-r,y-r,x+r,y+r),outline='#595078',width=3)
+        for spoke in range(6):
+            a=side*(beat*.7+tension*11)+spoke*TAU/6
+            dx,dy=math.cos(a),math.sin(a)
+            d.line((x+dx*17,y+dy*17,x+dx*(radius-10),y+dy*(radius-10)),
+                   fill=colors[spoke%3],width=4+round(4*vocal))
+        d.ellipse((x-18,y-18,x+18,y+18),fill=colors[2],outline='#2b2144',width=4)
+        for i in range(6):
+            lx=x-52+i*20
+            tint=colors[min(i//2,2)] if i<round(tension*6) else '#514369'
+            box(d,(lx,y+radius+7,lx+12,y+radius+17),tint,'#20162e',3,2)
+        lead=x+side*(42-18*tension)
+        path=[(lead,y+radius),(lead,y+radius+46),(x+side*88,489),(x+side*108,554)]
+        d.line(path,fill='#1d1838',width=17,joint='curve')
+        d.line(path,fill=colors[side>0],width=5+round(4*tension),joint='curve')
+
+
 def dispatch_console(frame, kind, t, pairs, text):
     """Animate the word attack, then send the cassette on the sung 'it'."""
     d=ImageDraw.Draw(frame)
