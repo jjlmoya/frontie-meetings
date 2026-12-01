@@ -289,6 +289,33 @@ def control_reels(frame, beat, tension, vocal):
         d.line(path,fill=colors[side>0],width=5+round(4*tension),joint='curve')
 
 
+def team_network(frame, beat, phase, hit):
+    d=ImageDraw.Draw(frame)
+    ink='#242044'
+    colors=('#c6ff5e','#81fef3','#ffa4da')
+    tone=colors[phase]
+    for i in range(3):
+        y=155+i*97
+        x=101+39*(i%2)
+        route=[(x,y),(x+80,y),(x+122,306),(344,306)]
+        d.line(route,fill=ink,width=21,joint='curve')
+        d.line(route,fill=tone if i<=phase else '#67658d',width=5,joint='curve')
+        r=20+round(13*hit) if i==phase else 17
+        d.ellipse((x-r-5,y-r-5,x+r+5,y+r+5),fill='#2d2546',outline='#9290a5',width=3)
+        d.ellipse((x-r,y-r,x+r,y+r),fill=colors[i] if i<=phase else '#54476b',outline=ink,width=3)
+        if i<=phase:
+            u=(beat*.64+i*.16)%1
+            offset=80*u
+            d.ellipse((x+offset-6,y-6,x+offset+6,y+6),fill='#ffedb9',outline=ink,width=2)
+    box(d,(322,273,392,338),'#4f4568',tone,9,4)
+    d.ellipse((340,289,372,321),fill=tone,outline=ink,width=3)
+    if phase>=1:
+        for i in range(4):
+            u=(beat*.88+i*.25)%1
+            d.arc((357-u*330,306-u*108,357+u*330,306+u*108),-56,56,fill=colors[(i+phase)%3],
+                  width=2+round(6*(1-u)*hit))
+
+
 def move_runway(frame, beat, wave):
     d=ImageDraw.Draw(frame)
     colors=('#51f9ff','#eb6bc8','#cfff39')

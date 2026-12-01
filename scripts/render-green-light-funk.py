@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from green_light_funk_fx import HERO_WORDS, back_fx, chorus_speakers, color_splits, echo_cast, edge_fx, impact_fx, instrumental_fill, signal_sequence, start_signal
-from green_light_funk_sets import COLORS, branch_conveyor, broadcast_deck, burst, control_reels, dispatch_console, foreground, groove_record, key_stage, move_runway, scenery, stage_synth, timed_details, tunnel_bridge
+from green_light_funk_sets import COLORS, branch_conveyor, broadcast_deck, burst, control_reels, dispatch_console, foreground, groove_record, key_stage, move_runway, scenery, stage_synth, team_network, timed_details, tunnel_bridge
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'scripts/assets/green-light-funk'
@@ -57,6 +57,8 @@ HEY_CALLS = next(phrase for phrase in phrases if phrase[0][0]=='Hey')
 FIRST_CHORUS = next(phrase for phrase in phrases if phrase[0][1]==20.06)
 START_CALLS = FIRST_CHORUS[:3]
 BASS_CALLS = FIRST_CHORUS[3:]
+TEAM_VERSE = next(phrase for phrase in phrases if phrase[0][1]==45.61)
+TEAM_PAIRS = tuple(zip(TEAM_VERSE[::2],TEAM_VERSE[1::2]))
 DISPATCH_VERSES = dict(zip((7,15,20),(
     (tuple(zip(phrase[:i:2],phrase[1:i:2])),phrase[i:])
     for phrase in phrases if phrase[0][0]=='Code' and phrase[1][0]=='it,'
@@ -584,6 +586,33 @@ def rolling_lyric(frame, progress, bass):
         text(d,(851,621),'LL',89,'#fff0cb',ink,4)
 
 
+def team_lyric(frame, t, phase):
+    d=ImageDraw.Draw(frame)
+    ink='#241637'
+    tone=('#c6ff5e','#81fef3','#ffa4da')[phase]
+    (_,onset,_),(word,answer,_)=TEAM_PAIRS[phase]
+    age=t-onset
+    push=max(0,1-age/.22)**2
+    x=249+41*push
+    y=594-23*push
+    d.polygon([(x-158,y-50),(x+535,y-67),(x+570,y+52),(x-136,y+66)],fill='#3a2951',outline=tone,width=5)
+    for i in range(5):
+        sx=x-135+i*31
+        d.line((sx,y+40,sx+16,y+57),fill=tone,width=4)
+    d.rounded_rectangle((x-126,y-51,x+85,y+47),radius=18,fill=tone,outline=ink,width=6)
+    text(d,(x-21,y-2),'ONE',round(78+18*push),ink,'#fff5cd',2)
+    if t<answer:
+        return
+    impact=max(0,1-(t-answer)/.28)**2
+    x+=317
+    for side in (-1,1):
+        edge=x+side*(170+42*impact)
+        d.polygon([(edge,y-8),(edge+side*(27+21*impact),y-23),
+                   (edge+side*22,y+3)],fill=tone)
+    text(d,(x+8,y+8),word.rstrip(',').upper(),round(88+19*impact),'#593061',ink,8)
+    text(d,(x,y),word.rstrip(',').upper(),round(88+19*impact),tone,ink,5)
+
+
 def control_lyric(frame, progress, vocal):
     d=ImageDraw.Draw(frame)
     ink='#201533'
@@ -801,12 +830,18 @@ def frame_at(t, poses, dancers, levels, beats, duration):
         groove_record(set_art,groove,groove_strike)
     roll=min(1,max(0,(t-ROLL_CUE[0])/(ROLL_CUE[1]-ROLL_CUE[0]))) if index==11 else 0
     control=min(1,max(0,(t-CONTROL_CUE[0])/(CONTROL_CUE[1]-CONTROL_CUE[0]))) if index==12 else 0
+    team_phase=None
+    team_hit=0
+    if index==12 and TEAM_PAIRS[0][0][1]<=t<CONTROL_CUE[0]:
+        team_phase=sum(t>=call[0][1] for call in TEAM_PAIRS)-1
+        team_hit=max((max(0,1-(t-onset)/.25)**2 for _,onset,_ in TEAM_PAIRS[team_phase] if t>=onset),default=0)
+        team_network(set_art,rhythm,team_phase,team_hit)
     moving=math.sin(math.pi*move)
     if index==6:
         move_runway(set_art,rhythm,moving)
     if index==11:
         branch_conveyor(set_art,t,rhythm,roll)
-    if index==12:
+    if index==12 and t>=CONTROL_CUE[0]:
         control_reels(set_art,rhythm,control,vocal)
     if index in (17,18):
         calls=FINAL_GO_GROUPS[index-17]
@@ -838,7 +873,7 @@ def frame_at(t, poses, dancers, levels, beats, duration):
         close=1 if index in (5,10,17,20) else 0
         height=round(844+close*122+39*bass+18*pulse+48*attack)
         tilt=(3.1 if index%2 else -3.1)*swing
-        punch=control*(.5+.5*math.sin(control*math.tau*2))
+        punch=control*(.5+.5*math.sin(control*math.tau*2))+team_hit*.70
         if bass_chorus:
             punch=.39*chorus_bass+.60*attack
         if dispatch:
@@ -912,7 +947,7 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     if sparks:
         clap_sparks(frame,centers,sparks)
     active=next((phrase for phrase in phrases if phrase[0][1]-.1<=t<=phrase[-1][2]+.16
-                 and (index not in (5,6,10,13) or phrase[0][1]>=started)),None)
+                 and (index not in (5,6,10,12,13) or phrase[0][1]>=started)),None)
     sustain=next((span for span in SUSTAINS if span[0]<=t<span[1]),None)
     if HEY_CALLS[0][1]<=t<HEY_CALLS[-1][2]:
         hey_callouts(frame,t)
@@ -926,6 +961,8 @@ def frame_at(t, poses, dancers, levels, beats, duration):
         rolling_lyric(frame,roll,bass)
     elif control:
         control_lyric(frame,control,vocal)
+    elif team_phase is not None:
+        team_lyric(frame,t,team_phase)
     elif sustain:
         stretched_lyric(frame,sustain,t,bass,attack,accent)
     elif dispatch and t<dispatch[1][0][1]-.06:
