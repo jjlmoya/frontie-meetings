@@ -1000,7 +1000,7 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     impact_fx(frame,rhythm,attack)
     if sparks:
         clap_sparks(frame,centers,sparks)
-    active=next((phrase for phrase in phrases if phrase[0][1]-.1<=t<=phrase[-1][2]+.16
+    active=next((phrase for phrase in reversed(phrases) if phrase[0][1]-.1<=t<=phrase[-1][2]+.16
                  and (index not in (5,6,10,12,13) or phrase[0][1]>=started)),None)
     sustain=next((span for span in SUSTAINS if span[0]<=t<span[1]),None)
     if HEY_CALLS[0][1]<=t<HEY_CALLS[-1][2]:
