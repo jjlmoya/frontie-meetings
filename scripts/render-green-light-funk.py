@@ -203,7 +203,7 @@ class Dancer:
         sway=math.sin(phase)
         back=math.cos(phase)
         chest=sway*(30 if step=='slide' else 17)*scale
-        dip=((1-abs(sway))*(33 if step=='bounce' else 17)+64*drop)*scale
+        dip=((1-abs(sway))*(33 if step=='bounce' else 17)+112*drop)*scale
         hop=(max(0,math.sin(phase*2))*(28 if step=='jump' else 0)+100*kick)*scale
         top-=hop
         for side,sign in [('left',-1),('right',1)]:
@@ -296,7 +296,7 @@ def lips(t, levels):
     return shapes[int(fraction*len(shapes))]
 
 LYRIC_ACCENTS = {
-    'GO': '#cfff31', 'HEY': '#ff79c7', 'BASS': '#65eafa', 'CLAP': '#ffe878',
+    'GO': '#cfff31', 'HEY': '#ff79c7', 'BASS': '#65eafa', 'DROP': '#ff54c8', 'CLAP': '#ffe878',
     'MERGE': '#aeff85', 'SHIP': '#ffc886', 'MOVE': '#7fffee', 'CODE': '#ff95e3',
     'FRONT-LINE': '#bfff4f', 'PULSE': '#76ecfc', 'LIVE': '#7effde', 'HEAT': '#ff915c',
     'GREEN': '#aefe4b', 'LIGHT': '#70fce9',
@@ -1059,7 +1059,7 @@ def main():
     beats=bass_levels(MASTER,frames)
     if args.preview:
         args.preview.mkdir(parents=True,exist_ok=True)
-        for t in (0,.34,1,2.30,3.73,4,6,9,10.8,13,18.95,20.55,24,26.6,28.33,28.63,29,29.52,31.9,32.95,33,36,43,44.76,44.95,45.1,45.38,45.47,47,49.12,51,55,55.98,59,61.08,62,62.93,63.39,65.83,66.8,67.78,68.2,69.32,69.42,71.18,71.28,71.74,71.84,72.10,72.20,73.64,77,77.24,77.47,77.93,78.37,79.8,80.3,81,81.7,82.8,84,87,87.6,90.53,91.9,(frames-1)/FPS):
+        for t in (0,.34,1,2.30,3.73,4,6,9,10.8,13,18.95,20.55,24,26.6,28.33,28.63,29,29.52,31.9,32.95,33,36,43,44.76,44.95,45.1,45.38,45.47,47,49.12,51,55,55.98,59,61.08,61.2,61.4,62,62.93,63.39,65.83,66.8,67.78,68.2,69.32,69.42,71.18,71.28,71.74,71.84,72.10,72.20,73.64,77,77.24,77.47,77.93,78.37,79.8,80.3,81,81.7,82.8,84,87,87.6,90.53,91.9,(frames-1)/FPS):
             frame_at(t,poses,dancers,levels,beats,video_duration).save(args.preview/f'frame-{t:05.2f}.jpg')
         return
     output=PUBLIC/'green-light-funk.mp4'
