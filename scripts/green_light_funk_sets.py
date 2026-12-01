@@ -289,6 +289,29 @@ def control_reels(frame, beat, tension, vocal):
         d.line(path,fill=colors[side>0],width=5+round(4*tension),joint='curve')
 
 
+def move_runway(frame, beat, wave):
+    d=ImageDraw.Draw(frame)
+    colors=('#51f9ff','#eb6bc8','#cfff39')
+    d.polygon([(359,449),(601,449),(1027,720),(-67,720)],fill='#171956',outline='#9173f6',width=4)
+    for column in range(6):
+        x=column*48+360
+        d.line((x,449,480+(x-480)*4.5,720),fill='#5b5ed3',width=3)
+    for row in range(8):
+        depth=((row+(beat*.9)%1)/8)**1.95
+        y=449+depth*271
+        half=121+452*depth
+        lit=wave>0 and abs(wave-depth)<.22
+        d.line((480-half,y,480+half,y),fill=colors[row%3] if lit else '#514baf',width=3+8*lit)
+    for side in (-1,1):
+        for i in range(5):
+            u=(beat*.41+i*.19)%1
+            width=18+70*u+27*wave
+            x=480+side*(236+168*u)
+            y=370-277*u
+            d.polygon([(x-side*32,y-20),(x+side*width,y),(x-side*32,y+20),
+                       (x-side*10,y)],fill=colors[(i+int(wave*3))%3],outline='#221743',width=4)
+
+
 def dispatch_console(frame, kind, t, pairs, text):
     """Animate the word attack, then send the cassette on the sung 'it'."""
     d=ImageDraw.Draw(frame)
