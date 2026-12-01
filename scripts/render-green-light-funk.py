@@ -10,7 +10,7 @@ import subprocess
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
-from green_light_funk_fx import HERO_WORDS, back_fx, color_splits, echo_cast, edge_fx, impact_fx, instrumental_fill, signal_sequence
+from green_light_funk_fx import HERO_WORDS, back_fx, color_splits, echo_cast, edge_fx, impact_fx, instrumental_fill, signal_sequence, start_signal
 from green_light_funk_sets import COLORS, branch_conveyor, broadcast_deck, burst, control_reels, dispatch_console, foreground, groove_record, key_stage, move_runway, scenery, stage_synth, timed_details
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,7 +27,7 @@ CUTS = [
     (7.5, 'tunnel', 'dance', 'BASS'),
     (12.68, 'vinyl', 'trio', 'FRONT-LINE'),
     (15.9, 'keyboard', 'dance', 'MOVE'),
-    (19.88, 'signals', 'portrait', 'GREEN LIGHT'),
+    (20.06, 'signals', 'portrait', 'GREEN LIGHT'),
     (23.5, 'tunnel', 'trio', 'MOVE'),
     (27.82, 'shop', 'portrait', 'SHIP IT'),
     (31.7, 'disco', 'dance', 'GROOVE'),
@@ -53,6 +53,8 @@ for phrase in phrases:
     if len(phrase)>2 and phrase[0][0]=='Front' and phrase[1][0]=='line,':
         phrase[:2]=[['Frontline,',phrase[0][1],phrase[1][2]]]
 words = [word for phrase in phrases for word in phrase]
+HEY_CALLS = next(phrase for phrase in phrases if phrase[0][0]=='Hey')
+START_CALLS = next(phrase[:3] for phrase in phrases if phrase[0][1]==20.06)
 DISPATCH_VERSES = dict(zip((7,15,20),(
     (tuple(zip(phrase[:i:2],phrase[1:i:2])),phrase[i:])
     for phrase in phrases if phrase[0][0]=='Code' and phrase[1][0]=='it,'
@@ -292,6 +294,7 @@ LYRIC_ACCENTS = {
     'GO': '#cfff31', 'HEY': '#ff79c7', 'BASS': '#65eafa', 'CLAP': '#ffe878',
     'MERGE': '#aeff85', 'SHIP': '#ffc886', 'MOVE': '#7fffee', 'CODE': '#ff95e3',
     'FRONT-LINE': '#bfff4f', 'PULSE': '#76ecfc', 'LIVE': '#7effde', 'HEAT': '#ff915c',
+    'GREEN': '#aefe4b', 'LIGHT': '#70fce9',
 }
 
 
@@ -486,6 +489,33 @@ def vinyl_lyric(frame, progress, strike):
         y=596-18*strike
         d.polygon([(823,y-47),(927,y-63),(945,y+31),(819,y+38)],fill=colors[2],outline=ink,width=5)
         text(d,(883,y-4),'VE',round(78+18*strike),ink,'#fff0c8',3)
+
+
+def hey_callouts(frame, t):
+    d=ImageDraw.Draw(frame)
+    colors=('#fa78d2','#81efff','#fce57b','#cbff5c')
+    ink='#281636'
+    for i,(_,onset,end) in enumerate(HEY_CALLS):
+        if t<onset:
+            break
+        age=t-onset
+        pop=max(0,1-age/.26)**2
+        x=145+i*222
+        y=600-22*(i%2)-38*pop
+        size=69+44*pop
+        tone=colors[i]
+        if i%2:
+            d.polygon([(x-size-20,y-43),(x+size-4,y-56),(x+size+20,y+38),
+                       (x-size+4,y+50)],fill=tone,outline=ink,width=5)
+        else:
+            burst(d,x,y,size+23,tone,ink,pop*.8)
+        if age<.30:
+            for ray in range(5):
+                a=ray*math.tau/5+.3*i
+                dx,dy=math.cos(a),math.sin(a)
+                reach=93+age*164
+                d.line((x+dx*reach,y+dy*reach,x+dx*(reach+14),y+dy*(reach+14)),fill=tone,width=4)
+        text(d,(x,y),'HEY',round(69+27*pop),ink,'#fff3c5' if t<end else tone,3)
 
 
 def rolling_lyric(frame, progress, bass):
@@ -708,6 +738,8 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     timed_details(set_art,index,t-started,rhythm,bass,text)
     set_art=beat_color(set_art,index,rhythm,bass,attack)
     back_fx(set_art,kind,rhythm,bass)
+    if index==5:
+        start_signal(set_art,t,START_CALLS)
     if index==10:
         run=max(0,t-LIVE_AT)
         heat=min(1,max(0,(t-HEAT_AT)/.15))
@@ -766,7 +798,7 @@ def frame_at(t, poses, dancers, levels, beats, duration):
                        if confirm<=t<confirm+.21),default=0)
         place(frame,mouth,center+22*swing-32*punch,18-10*pulse+close*-23-17*punch,
               height+round(43*punch),tilt+5*punch,True)
-        if kind=='signals' and index!=17:
+        if kind=='signals' and index not in (5,17):
             d=ImageDraw.Draw(frame)
             x=120 if side>0 else 820
             y=433+21*math.sin(local*5)
@@ -819,16 +851,19 @@ def frame_at(t, poses, dancers, levels, beats, duration):
         foreground(frame,kind,rhythm,bass,text)
     hit=next(((word,(t-start)/.41,i%2) for i,(word,start) in indexed_callouts
               if start<=t<start+.41),None)
-    if hit and ((index in (17,18) and hit[0]=='go') or (dispatch and hit[0]=='ship')):
+    if hit and ((index in (5,17,18) and hit[0]=='go') or (index==4 and hit[0]=='hey')
+                or (dispatch and hit[0]=='ship')):
         hit=None
     edge_fx(frame,kind,rhythm,bass,hit,text)
     impact_fx(frame,rhythm,attack)
     if sparks:
         clap_sparks(frame,centers,sparks)
     active=next((phrase for phrase in phrases if phrase[0][1]-.1<=t<=phrase[-1][2]+.16
-                 and (index not in (10,13) or phrase[0][1]>=started)),None)
+                 and (index not in (5,10,13) or phrase[0][1]>=started)),None)
     sustain=next((span for span in SUSTAINS if span[0]<=t<span[1]),None)
-    if move and t<27.12:
+    if HEY_CALLS[0][1]<=t<HEY_CALLS[-1][2]:
+        hey_callouts(frame,t)
+    elif move and t<27.12:
         move_lyric(frame,move,attack)
     elif groove_live:
         vinyl_lyric(frame,groove,groove_strike)

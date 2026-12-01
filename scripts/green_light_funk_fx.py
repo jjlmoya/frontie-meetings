@@ -152,6 +152,37 @@ def signal_sequence(frame, t, calls, panels):
               fill='#f8ffc2' if live else '#82966c',width=3)
 
 
+def start_signal(frame, t, calls):
+    d=ImageDraw.Draw(frame)
+    x=158
+    ink='#172c33'
+    lights=('#aefe4b','#70fce9','#e4ff62')
+    d.rounded_rectangle((76,108,253,493),radius=23,fill='#18213c')
+    d.rounded_rectangle((66,98,243,481),radius=23,fill='#41564c',outline='#e3f085',width=5)
+    for i,(_,onset,end) in enumerate(calls):
+        y=177+i*111
+        live=onset<=t<end
+        elapsed=t-onset
+        hit=(1-elapsed/.24)**2 if 0<=elapsed<.24 else 0
+        tone=lights[i]
+        if hit:
+            reach=66+85*(1-hit)
+            for ray in range(8):
+                a=ray*TAU/8
+                dx,dy=math.cos(a),math.sin(a)
+                d.line((x+dx*57,y+dy*57,x+dx*reach,y+dy*reach),fill=tone,width=3+round(5*hit))
+        d.ellipse((x-55,y-55,x+55,y+55),fill=ink,outline='#8cae81',width=5)
+        d.ellipse((x-42,y-42,x+42,y+42),fill=tone if live else '#365d55' if elapsed>=0 else '#243d42')
+        d.arc((x-32,y-32,x+32,y+32),184,294,fill='#f8ffc6' if live else '#739283',width=4)
+        if i==2 and elapsed>=0:
+            travel=(elapsed*3.1)%1
+            for lane in range(3):
+                px=267+travel*640+lane*48
+                yy=y+lane*37-49
+                d.polygon([(px-70,yy-13),(px+24,yy-13),(px+56,yy),
+                           (px+24,yy+13),(px-70,yy+13)],fill=lights[lane],outline=ink,width=3)
+
+
 def impact_fx(frame, beat, attack):
     """Accent the measured kick with short, expanding marks at the picture edges."""
     if attack < .23:
