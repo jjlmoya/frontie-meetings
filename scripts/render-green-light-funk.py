@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from green_light_funk_fx import HERO_WORDS, back_fx, color_splits, echo_cast, edge_fx, impact_fx, instrumental_fill, signal_sequence
-from green_light_funk_sets import COLORS, burst, foreground, scenery, timed_details
+from green_light_funk_sets import COLORS, burst, foreground, key_stage, scenery, timed_details
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'scripts/assets/green-light-funk'
@@ -483,6 +483,7 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     d=ImageDraw.Draw(frame)
     sparks=[]
     centers=[]
+    steps=[]
     if mode=='portrait':
         side=-1 if index in (1,9,10,14,19) else 1
         center=480+side*(135 if kind=='shop' else 97)
@@ -515,8 +516,16 @@ def frame_at(t, poses, dancers, levels, beats, duration):
             floor=681 if i==0 else 647
             d.ellipse((x-110,floor-8,x+110,floor+10),fill='#231136')
             height=576 if i==0 else 535
+            if index==21:
+                weight=math.cos(phase)
+                height+=round(18*attack)
+                planted=x+math.copysign(57,weight)
+                steps.append((planted,floor,.30+.47*attack+.23*abs(weight)))
+                choreography='jump' if math.floor(rhythm)%4 in (2,3) else 'slide'
             dancer.perform(frame,x,floor,height,phase,shape,choreography,bass,clap,drop)
             centers.append((x,floor-height*.465))
+    if steps:
+        key_stage(set_art,rhythm,bass,attack,steps,text)
     echo_cast(set_art,frame,kind,attack,bass)
     foreground(frame,kind,rhythm,bass,text)
     hit=next(((word,(t-start)/.41,i%2) for i,(word,start) in indexed_callouts
@@ -576,14 +585,14 @@ def main():
     beats=bass_levels(MASTER,frames)
     if args.preview:
         args.preview.mkdir(parents=True,exist_ok=True)
-        for t in (1,4,6,9,10.8,13,18.95,20.55,24,26.6,29,31.9,32.95,33,36,43,45.1,47,49.12,51,55,55.98,59,61.08,62,62.93,63.39,65.83,66.8,67.78,68.2,69.52,71.45,73.64,77,79.8,81,82.8,84,87,87.6,91.9):
+        for t in (1,4,6,9,10.8,13,18.95,20.55,24,26.6,29,31.9,32.95,33,36,43,45.1,47,49.12,51,55,55.98,59,61.08,62,62.93,63.39,65.83,66.8,67.78,68.2,69.52,71.45,73.64,77,79.8,80.3,81,81.7,82.8,84,87,87.6,91.9):
             frame_at(t,poses,dancers,levels,beats,duration).save(args.preview/f'frame-{t:05.2f}.jpg')
         return
     output=PUBLIC/'green-light-funk.mp4'
     staging=output.with_suffix('.rendering.mp4')
     command=['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}',
              '-r',str(FPS),'-i','-','-i',str(MASTER),'-map','0:v','-map','1:a','-c:v','libx264',
-             '-preset','veryfast','-crf','22','-pix_fmt','yuv420p','-c:a','aac','-b:a','256k',
+             '-preset','fast','-crf','24','-pix_fmt','yuv420p','-c:a','aac','-b:a','256k',
              '-movflags','+faststart',str(staging)]
     with subprocess.Popen(command,stdin=subprocess.PIPE) as encoder:
         for frame in range(frames):

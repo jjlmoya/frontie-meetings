@@ -21,12 +21,25 @@ export function GreenLightFunkExperience() {
     const player = video.current;
     if (!player) return;
     let mounted = true;
-    void player.play().catch((error: unknown) => {
-      if (!mounted || (error instanceof DOMException &&
-        (error.name === 'NotAllowedError' || error.name === 'AbortError'))) return;
-      setMessage('No se pudo reproducir el vídeo.');
-    });
-    return () => { mounted = false; };
+    function startAutoplay() {
+      if (document.visibilityState !== 'visible') return;
+      void player?.play().catch((error: unknown) => {
+        if (!mounted || (error instanceof DOMException &&
+          (error.name === 'NotAllowedError' || error.name === 'AbortError'))) return;
+        setMessage('No se pudo reproducir el vídeo.');
+      });
+    }
+    document.addEventListener('visibilitychange', startAutoplay);
+    function stopAutoplayRetries() {
+      document.removeEventListener('visibilitychange', startAutoplay);
+    }
+    player.addEventListener('play', stopAutoplayRetries, { once: true });
+    startAutoplay();
+    return () => {
+      mounted = false;
+      stopAutoplayRetries();
+      player.removeEventListener('play', stopAutoplayRetries);
+    };
   }, []);
 
   async function togglePlayback() {
@@ -54,14 +67,15 @@ export function GreenLightFunkExperience() {
             ref={video}
             aria-label="Front-Line: Green Light Funk music video"
             className={styles.video}
-            src="/assets/green-light-funk/green-light-funk.mp4?v=green-cues"
+            src="/assets/green-light-funk/green-light-funk.mp4?v=keyboard-finale"
             poster="/assets/green-light-funk/poster.webp"
             preload="auto"
             autoPlay
             playsInline
             disablePictureInPicture
             loop
-            onPlay={() => { setPlaying(true); setShowStandby(false); }}
+            onPlay={() => setPlaying(true)}
+            onPlaying={() => { setShowStandby(false); setMessage(''); }}
             onPause={() => setPlaying(false)}
             onTimeUpdate={({ currentTarget }) => setTime(currentTarget.currentTime)}
             onLoadedMetadata={({ currentTarget }) => setDuration(currentTarget.duration)}

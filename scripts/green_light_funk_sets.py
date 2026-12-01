@@ -324,3 +324,54 @@ def timed_details(frame, index, local, rhythm, bass, text):
             r=4+13*progress
             d.polygon([(x-r,y),(x-2,y-2),(x,y-r),(x+2,y-2),(x+r,y),
                        (x+2,y+2),(x,y+r),(x-2,y+2)],fill=('#ff9bb5','#fbefa1','#b8ecfc')[i%3])
+
+
+def key_stage(frame, beat, bass, attack, steps, text):
+    """Paint the finale keyboard in perspective and light the lanes under each dancer."""
+    d = ImageDraw.Draw(frame)
+    colors = ('#d4ff4e', '#f991e5', '#71edff', '#ffd570')
+    horizon = 466
+    ground = 720
+    rows = (520, 579, 646, ground)
+    for lane in range(13):
+        left = lane*92-108
+        right = left+92
+        near_l = 480+(left-480)*1.5
+        near_r = 480+(right-480)*1.5
+        impact = 0
+        for x,y,force in steps:
+            depth = (y-horizon)/(ground-horizon)
+            center = (left+right)/2
+            center = 480+(center-480)*(1+.5*depth)
+            impact = max(impact,max(0,1-abs(x-center)/105)*force)
+        shade = '#f2cdbd' if lane%2 else '#f7e7c1'
+        if impact>.21:
+            shade = colors[lane%4]
+        points = [(left,horizon),(right,horizon),(near_r,ground),(near_l,ground)]
+        d.polygon(points,fill=shade,outline='#29132e',width=3)
+        if impact>.24:
+            across = (beat*.74+lane*.084)%1
+            y = horizon+(ground-horizon)*across
+            a = (y-horizon)/(ground-horizon)
+            x0 = left+(near_l-left)*a
+            x1 = right+(near_r-right)*a
+            d.line((x0+2,y,x1-2,y),fill='white',width=3+round(5*impact))
+        for y in rows:
+            a = (y-horizon)/(ground-horizon)
+            x0 = left+(near_l-left)*a
+            x1 = right+(near_r-right)*a
+            d.line((x0,y,x1,y),fill='#522d5b',width=1)
+    for key in (0,1,3,4,5,7,8,10,11,12):
+        left = key*92-83
+        tip = 480+(left+42-480)*1.23
+        d.polygon([(left,horizon),(left+42,horizon),(tip,horizon+115),
+                   (tip-52,horizon+115)],fill='#281738',outline='#51265c',width=3)
+    level = round((.24 + .42*bass + .34*attack)*11)
+    for side in (-1,1):
+        x=480+side*409
+        box(d,(x-38,57,x+38,343),'#201735','#765e9d',8,3)
+        text(d,(x,77),'LEVEL',15,'#fce5cd',mono=True)
+        for bar in range(11):
+            y=313-bar*20
+            shade=colors[min(bar//3,3)] if bar<level else '#4c3258'
+            d.rounded_rectangle((x-23,y,x+23,y+12),radius=3,fill=shade)
