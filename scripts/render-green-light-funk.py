@@ -1092,7 +1092,7 @@ def main():
     staging=output.with_suffix('.rendering.mp4')
     command=['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}',
              '-r',str(FPS),'-i','-','-i',str(MASTER),'-map','0:v','-map','1:a','-c:v','libx264',
-             '-preset','fast','-crf','25','-pix_fmt','yuv420p','-c:a','aac','-b:a','256k',
+             '-preset','slow','-crf','25','-pix_fmt','yuv420p','-c:a','aac','-b:a','256k',
              '-movflags','+faststart',str(staging)]
     with subprocess.Popen(command,stdin=subprocess.PIPE) as encoder:
         for frame in range(frames):
