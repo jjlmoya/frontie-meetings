@@ -312,6 +312,36 @@ def move_runway(frame, beat, wave):
                        (x-side*10,y)],fill=colors[(i+int(wave*3))%3],outline='#221743',width=4)
 
 
+def groove_record(frame, progress, strike):
+    d=ImageDraw.Draw(frame)
+    colors=('#5cfceb','#ff68c8','#fbe574','#c9fc46')
+    ink='#281636'
+    x=480+28*math.sin(progress*TAU)
+    y=324+48*progress
+    radius=262+68*progress+32*strike
+    d.ellipse((x-radius+9,y-radius+14,x+radius+9,y+radius+14),fill=ink)
+    d.ellipse((x-radius,y-radius,x+radius,y+radius),fill='#332658',outline='#ed95c2',width=5)
+    for i in range(12):
+        r=radius-13-i*17
+        a=progress*630+i*47
+        box=(x-r,y-r,x+r,y+r)
+        d.ellipse(box,outline='#624677',width=2)
+        d.arc(box,a,a+52+strike*29,fill=colors[i%4],width=3+round(strike*5))
+        d.arc(box,a+151,a+190,fill=colors[(i+1)%4],width=2)
+    for side in (-1,1):
+        p=894 if side>0 else 66
+        y0=87 if side>0 else 151
+        px=480+side*(299-134*progress-26*strike)
+        py=179+side*49+86*progress
+        d.ellipse((p-24,y0-24,p+24,y0+24),fill='#654474',outline=colors[2],width=4)
+        d.line((p,y0,p-side*24,y0+106,px,py),fill=ink,width=25,joint='curve')
+        d.line((p,y0,p-side*24,y0+106,px,py),fill='#f2bfb7',width=13,joint='curve')
+        d.polygon([(px-side*18,py+5),(px+side*14,py-16),(px+side*26,py+1),
+                   (px-side*8,py+21)],fill=colors[1],outline=ink,width=4)
+        if strike>.1:
+            burst(d,px-side*14,py+22,16+42*strike,colors[2],ink,progress*7)
+
+
 def dispatch_console(frame, kind, t, pairs, text):
     """Animate the word attack, then send the cassette on the sung 'it'."""
     d=ImageDraw.Draw(frame)

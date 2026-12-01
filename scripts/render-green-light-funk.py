@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from green_light_funk_fx import HERO_WORDS, back_fx, color_splits, echo_cast, edge_fx, impact_fx, instrumental_fill, signal_sequence
-from green_light_funk_sets import COLORS, branch_conveyor, burst, control_reels, dispatch_console, foreground, key_stage, move_runway, scenery, timed_details
+from green_light_funk_sets import COLORS, branch_conveyor, burst, control_reels, dispatch_console, foreground, groove_record, key_stage, move_runway, scenery, timed_details
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'scripts/assets/green-light-funk'
@@ -65,18 +65,20 @@ FINAL_GO_GROUPS = tuple(
     tuple((start,end) for word,start,end in phrase if word.lower().rstrip(',!')=='go')
     for phrase in phrases if phrase[0][1] in (64.18,68.6)
 )
-INSTRUMENTAL_FILLS = ((10.40, 11.48), (32.35, 33.65), (86.89, 88.30))
+INSTRUMENTAL_FILLS = ((10.40, 11.48, 0), (86.89, 88.30, 2))
 # Isolated accompaniment shows the two snare attacks on the breakdown.
 CLAP_BEATS = (62.93, 63.39)
 DROP_BEAT = 61.08
 MOVE_CUE = (26.27, 26.92, 'M', 'VE')
+GROOVE_CUE = (30.91, 33.82, 'GR', 'VE')
+GROOVE_ACCENTS = (32.50, 32.72, 32.96, 33.18, 33.53, 33.76)
 ROLL_CUE = (44.73, 45.39, 'R', 'LL')
 CONTROL_CUE = (48.47, 49.92, 'CONTR', 'L')
 # Hand-picked sustained vowels, based on the isolated voice. The shorter
 # recurrences of these words use their regular karaoke timing.
 SUSTAINS = (
     MOVE_CUE,
-    (30.91, 33.82, 'GR', 'VE'),
+    GROOVE_CUE,
     ROLL_CUE,
     CONTROL_CUE,
     (78.86, 83.16, 'GR', 'VE'),
@@ -422,6 +424,37 @@ def move_lyric(frame, progress, attack):
         text(d,(839,yy),'VE',round(72+21*pop),ink,'#fff5b4',3)
 
 
+def vinyl_lyric(frame, progress, strike):
+    d=ImageDraw.Draw(frame)
+    ink='#281636'
+    colors=('#5cfceb','#ff68c8','#fbe574','#c9fc46')
+    d.arc((-45,435,1005,784),183,354,fill='#503766',width=37)
+    d.arc((-45,454,1005,797),181,354,fill=colors[0],width=5)
+    d.arc((-45,469,1005,810),181,353,fill=colors[1],width=4)
+    d.arc((-45,487,1005,836),181,353,fill=colors[2],width=4)
+    text(d,(107,609),'GR',105,'#fff0c8',ink,7)
+    stream=progress*2880
+    spacing=65
+    ending=progress>.88
+    limit=816 if ending else 916
+    for i in range(math.floor(stream/spacing)+1):
+        travel=stream-i*spacing
+        x=223+travel
+        if x>limit:
+            continue
+        angle=(x-495)/420
+        y=556+56*angle**2+14*math.sin(progress*22-angle*4)
+        size=round(89-21*abs(angle)+18*strike)
+        color=colors[i%4]
+        d.line((x,y+size*.34,x-24,y+size*.63),fill=color,width=3)
+        text(d,(x+6,y+7),'O',size,'#6a336e',ink,7)
+        text(d,(x,y),'O',size,color,ink,5)
+    if ending:
+        y=596-18*strike
+        d.polygon([(823,y-47),(927,y-63),(945,y+31),(819,y+38)],fill=colors[2],outline=ink,width=5)
+        text(d,(883,y-4),'VE',round(78+18*strike),ink,'#fff0c8',3)
+
+
 def rolling_lyric(frame, progress, bass):
     d=ImageDraw.Draw(frame)
     ink='#281338'
@@ -643,6 +676,12 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     set_art=beat_color(set_art,index,rhythm,bass,attack)
     back_fx(set_art,kind,rhythm,bass)
     move=min(1,max(0,(t-MOVE_CUE[0])/(MOVE_CUE[1]-MOVE_CUE[0]))) if index==6 else 0
+    groove=(t-GROOVE_CUE[0])/(GROOVE_CUE[1]-GROOVE_CUE[0])
+    groove_live=0<=groove<1
+    groove_strike=0
+    if groove_live:
+        groove_strike=max(((1-(t-hit)/.17)**2 for hit in GROOVE_ACCENTS if hit<=t<hit+.17),default=0)
+        groove_record(set_art,groove,groove_strike)
     roll=min(1,max(0,(t-ROLL_CUE[0])/(ROLL_CUE[1]-ROLL_CUE[0]))) if index==11 else 0
     control=min(1,max(0,(t-CONTROL_CUE[0])/(CONTROL_CUE[1]-CONTROL_CUE[0]))) if index==12 else 0
     moving=math.sin(math.pi*move)
@@ -717,15 +756,20 @@ def frame_at(t, poses, dancers, levels, beats, duration):
             phase=math.pi*rhythm+math.pi*i+started
             x=480+(2*i-1)*205+52*math.sin(phase/2)
             floor=681 if i==0 else 647
-            d.ellipse((x-110,floor-8,x+110,floor+10),fill='#231136')
             height=576 if i==0 else 535
+            hop=0
+            if index==8:
+                choreography=('slide','jump')[i]
+                x+=(1-2*i)*37*groove_strike
+                hop=round(45*groove_strike*i)
             if index==21:
                 weight=math.cos(phase)
                 height+=round(18*attack)
                 planted=x+math.copysign(57,weight)
                 steps.append((planted,floor,.30+.47*attack+.23*abs(weight)))
                 choreography='jump' if math.floor(rhythm)%4 in (2,3) else 'slide'
-            dancer.perform(frame,x,floor,height,phase,shape,choreography,bass,clap,drop)
+            d.ellipse((x-110,floor-8,x+110,floor+10),fill='#231136')
+            dancer.perform(frame,x,floor-hop,height,phase,shape,choreography,max(bass,groove_strike),clap,drop)
             centers.append((x,floor-height*.465))
     if steps:
         key_stage(set_art,rhythm,bass,attack,steps,text)
@@ -744,6 +788,8 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     sustain=next((span for span in SUSTAINS if span[0]<=t<span[1]),None)
     if move and t<27.12:
         move_lyric(frame,move,attack)
+    elif groove_live:
+        vinyl_lyric(frame,groove,groove_strike)
     elif roll:
         rolling_lyric(frame,roll,bass)
     elif control:
@@ -775,9 +821,9 @@ def frame_at(t, poses, dancers, levels, beats, duration):
             d.polygon([(x,0),(x+75,0),(x-122,H),(x-197,H)],fill=accent)
     set_art.paste(frame,(0,0),frame)
     if active is None and sustain is None:
-        for i,(start,end) in enumerate(INSTRUMENTAL_FILLS):
+        for start,end,variant in INSTRUMENTAL_FILLS:
             if start<=t<end:
-                instrumental_fill(set_art,(t-start)/(end-start),attack,i)
+                instrumental_fill(set_art,(t-start)/(end-start),attack,variant)
                 break
     set_art.paste(scanlines(),(0,0),scanlines())
     return set_art
