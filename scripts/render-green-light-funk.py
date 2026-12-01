@@ -909,6 +909,7 @@ def frame_at(t, poses, dancers, levels, beats, duration):
             if go_shot>=0:
                 onset=go_calls[min(go_shot,len(go_calls)-1)][0]
                 go_kick=max(0,1-(t-onset)/.24)**2
+        wide_go=index==18 and go_shot>=1
         for i,dancer in enumerate(dancers):
             side=2*i-1
             choreography=('jab','slide','jump')[(index+i)%3]
@@ -925,12 +926,15 @@ def frame_at(t, poses, dancers, levels, beats, duration):
                 floor-=round(55*moving**2*i)
                 turn+=moving*side*1.7
                 d.ellipse((x-92,685,x+92,705),fill='#241243')
-            dancer.perform(frame,x,floor,579,math.pi*rhythm+side*1.5+turn+go_kick*.65,
+            dancer_height=604 if wide_go else 579
+            dancer.perform(frame,x,floor,dancer_height,math.pi*rhythm+side*1.5+turn+go_kick*.65,
                            shape if index in (11,18) else 'closed',choreography,
                            min(1,bass+roll*.48+go_kick),kick=go_kick)
         tilt=3.7*swing+roll*math.sin(roll*math.tau)*7
-        place(frame,mouth,480-29*swing,31-24*pulse-16*roll,
-              810+round(29*bass+45*attack+31*roll),tilt,True)
+        hero_height=640 if wide_go else 810
+        hero_top=94-14*pulse if wide_go else 31-24*pulse-16*roll
+        place(frame,mouth,480-29*swing,hero_top,
+              hero_height+round(29*bass+45*attack+31*roll),tilt,True)
     else:
         choreography={'disco':'jump','keyboard':'slide','tunnel':'jab'}.get(kind,'bounce')
         drop,clap,sparks=breakdown_pose(t) if index==16 else (0,0,[])
