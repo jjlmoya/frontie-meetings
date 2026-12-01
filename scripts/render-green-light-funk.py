@@ -795,11 +795,12 @@ def frame_at(t, poses, dancers, levels, beats, duration):
     rhythm=t/BEAT
     swing=math.sin(math.pi*rhythm)
     pulse=(1+math.cos(math.tau*rhythm))/2
+    release_dance=index==17 and sum(t>=onset for onset,_ in FINAL_GO_GROUPS[0])>=2
     frame_index=min(len(beats)-1,round(t*FPS))
     bass,attack,chorus_bass=(float(value) for value in beats[frame_index])
     vocal=min(1,levels[min(len(levels)-1,frame_index)]/.14)
     set_art=scenery(kind,rhythm,bass,text)
-    timed_details(set_art,index,t-started,rhythm,bass,text)
+    timed_details(set_art,index,t-started,rhythm,bass,text,release_dance)
     set_art=beat_color(set_art,index,rhythm,bass,attack)
     back_fx(set_art,kind,rhythm,bass)
     tunnel_live=index==2 and t>=TUNNEL_ACCENTS[0]
@@ -869,6 +870,23 @@ def frame_at(t, poses, dancers, levels, beats, duration):
         side=-1 if index in (1,9,10,14,19) else 1
         center=480+side*(135 if kind=='shop' else 97)
         local=t-started
+        go_shot=-1
+        go_kick=0
+        if index==17:
+            go_calls=FINAL_GO_GROUPS[0]
+            go_shot=sum(t>=onset for onset,_ in go_calls)-1
+            if go_shot>=0:
+                onset=go_calls[min(go_shot,len(go_calls)-1)][0]
+                go_kick=max(0,1-(t-onset)/.24)**2
+        wide_go=index==17 and go_shot>=1
+        if wide_go:
+            steps_by_call=(('jab','slide'),('jump','jump'),('slide','jump'),('jump','jab'))
+            for i,dancer in enumerate(dancers):
+                dancer_side=2*i-1
+                x=480+dancer_side*304-dancer_side*round(go_kick*(32+go_shot%2*20))
+                dancer.perform(frame,x,696,604,math.pi*rhythm+math.pi*i+started+go_kick*.65,
+                               'closed',steps_by_call[min(go_shot,len(steps_by_call)-1)][i],
+                               min(1,bass+go_kick),kick=go_kick)
         # A quick studio push on the first beat and a second framing on the late refrain.
         close=1 if index in (5,10,17,20) else 0
         height=round(844+close*122+39*bass+18*pulse+48*attack)
@@ -885,13 +903,19 @@ def frame_at(t, poses, dancers, levels, beats, duration):
                 center+=offsets[min(go_shot,len(offsets)-1)]
                 height+=zoom[min(go_shot,len(zoom)-1)]
                 tilt+=angles[min(go_shot,len(angles)-1)]
+        if wide_go:
+            center=480
+            close=0
+            height=640
         punch=control*(.5+.5*math.sin(control*math.tau*2))+team_hit*.70
+        punch=max(punch,go_kick)
         if bass_chorus:
             punch=.39*chorus_bass+.60*attack
         if dispatch:
             punch=max(((1-(t-confirm)/.21)**2 for _,(_,confirm,_) in dispatch[0]
                        if confirm<=t<confirm+.21),default=0)
-        place(frame,mouth,center+22*swing-32*punch,18-10*pulse+close*-23-17*punch,
+        top=94-14*pulse if wide_go else 18-10*pulse+close*-23-17*punch
+        place(frame,mouth,center+22*swing-32*punch,top,
               height+round(43*punch),tilt+5*punch,True)
         if kind=='signals' and index not in (5,17):
             d=ImageDraw.Draw(frame)

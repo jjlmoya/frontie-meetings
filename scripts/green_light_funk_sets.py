@@ -529,7 +529,7 @@ def sticker(frame, label, center, size, paper, ink, angle, text, width=220):
     frame.paste(im,(round(center[0]-im.width/2),round(center[1]-im.height/2)),im)
 
 
-def timed_details(frame, index, local, rhythm, bass, text):
+def timed_details(frame, index, local, rhythm, bass, text, release_dance=False):
     d=ImageDraw.Draw(frame)
     if index in (1,10,22):
         for j in range(2):
@@ -560,7 +560,7 @@ def timed_details(frame, index, local, rhythm, bass, text):
             r=13+progress*21
             d.polygon([(x-r,y),(x,y-r),(x+r,y),(x,y+r)],fill='#e8ff40',
                       outline='#26494b',width=3)
-        if index==17 and local>1.1:
+        if index==17 and local>1.1 and not release_dance:
             sticker(frame,'RELEASE CLEARED',(184,150),30,'#dcff32','#184b37',
                     8+6*math.sin(rhythm),text,width=249)
     elif index in (12,20):
