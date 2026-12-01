@@ -197,14 +197,14 @@ class Dancer:
         y=top+pivot[1]*scale+dy
         frame.alpha_composite(canvas,(round(x-canvas.width/2),round(y-canvas.height/2)))
 
-    def perform(self,frame,x,floor,height,phase,shape='closed',step='bounce',accent=0,clap=0,drop=0):
+    def perform(self,frame,x,floor,height,phase,shape='closed',step='bounce',accent=0,clap=0,drop=0,kick=0):
         scale=height/1536
         top=floor-height
         sway=math.sin(phase)
         back=math.cos(phase)
         chest=sway*(30 if step=='slide' else 17)*scale
         dip=((1-abs(sway))*(33 if step=='bounce' else 17)+64*drop)*scale
-        hop=max(0,math.sin(phase*2))*(28 if step=='jump' else 0)*scale
+        hop=(max(0,math.sin(phase*2))*(28 if step=='jump' else 0)+48*kick)*scale
         top-=hop
         for side,sign in [('left',-1),('right',1)]:
             lift=max(0,sign*back)*(40 if step in ("slide","jump") else 24)*scale
@@ -222,7 +222,7 @@ class Dancer:
                 angle=sign*(10+20*max(0,back))+sway*10
             else:
                 angle=sway*10+sign*(9+19*back)
-            angle+=sign*5*accent
+            angle+=sign*(5*accent+24*kick)
             if clap:
                 angle=angle*(1-clap)-sign*56*clap
             joint=self.layers[side+' sleeve'][0]
@@ -900,11 +900,24 @@ def frame_at(t, poses, dancers, levels, beats, duration):
             burst(d,x,y,99,accent,ink,.2*rhythm)
             text(d,(x,y),label if label=='GO!' else 'GO!',61,dark,ink,2)
     elif mode=='trio':
+        go_shot=-1
+        go_kick=0
+        go_steps=(('jab','slide'),('jump','jump'),('slide','jump'),('jump','jab'))
+        if index==18:
+            go_calls=FINAL_GO_GROUPS[1]
+            go_shot=sum(t>=onset for onset,_ in go_calls)-1
+            if go_shot>=0:
+                onset=go_calls[min(go_shot,len(go_calls)-1)][0]
+                go_kick=max(0,1-(t-onset)/.24)**2
         for i,dancer in enumerate(dancers):
             side=2*i-1
             choreography=('jab','slide','jump')[(index+i)%3]
+            if index==18 and go_shot>=0:
+                choreography=go_steps[min(go_shot,len(go_steps)-1)][i]
             turn=side*roll**2*4.4
             x=480+side*(304+24*math.sin(rhythm*.87+i+turn))
+            if index==18 and go_kick:
+                x-=side*round(go_kick*(18+go_shot%2*13))
             floor=696
             if index==6:
                 choreography=('slide','jump')[i]
@@ -913,7 +926,8 @@ def frame_at(t, poses, dancers, levels, beats, duration):
                 turn+=moving*side*1.7
                 d.ellipse((x-92,685,x+92,705),fill='#241243')
             dancer.perform(frame,x,floor,579,math.pi*rhythm+side*1.5+turn,
-                           shape if index in (11,18) else 'closed',choreography,min(1,bass+roll*.48))
+                           shape if index in (11,18) else 'closed',choreography,
+                           min(1,bass+roll*.48+go_kick),kick=go_kick)
         tilt=3.7*swing+roll*math.sin(roll*math.tau)*7
         place(frame,mouth,480-29*swing,31-24*pulse-16*roll,
               810+round(29*bass+45*attack+31*roll),tilt,True)
@@ -1041,7 +1055,7 @@ def main():
     beats=bass_levels(MASTER,frames)
     if args.preview:
         args.preview.mkdir(parents=True,exist_ok=True)
-        for t in (0,.34,1,2.30,3.73,4,6,9,10.8,13,18.95,20.55,24,26.6,28.33,28.63,29,29.52,31.9,32.95,33,36,43,44.76,44.95,45.1,45.38,45.47,47,49.12,51,55,55.98,59,61.08,62,62.93,63.39,65.83,66.8,67.78,68.2,69.52,71.45,73.64,77,77.24,77.47,77.93,78.37,79.8,80.3,81,81.7,82.8,84,87,87.6,90.53,91.9,(frames-1)/FPS):
+        for t in (0,.34,1,2.30,3.73,4,6,9,10.8,13,18.95,20.55,24,26.6,28.33,28.63,29,29.52,31.9,32.95,33,36,43,44.76,44.95,45.1,45.38,45.47,47,49.12,51,55,55.98,59,61.08,62,62.93,63.39,65.83,66.8,67.78,68.2,69.32,69.42,71.18,71.28,71.74,71.84,72.10,72.20,73.64,77,77.24,77.47,77.93,78.37,79.8,80.3,81,81.7,82.8,84,87,87.6,90.53,91.9,(frames-1)/FPS):
             frame_at(t,poses,dancers,levels,beats,video_duration).save(args.preview/f'frame-{t:05.2f}.jpg')
         return
     output=PUBLIC/'green-light-funk.mp4'
