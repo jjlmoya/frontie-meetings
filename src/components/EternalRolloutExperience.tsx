@@ -19,7 +19,7 @@ const shots = [
   { start: lyrics[0].start, view: 'walk', action: 'stride' },
   { start: lyrics[2].start, view: 'walk', action: 'route' },
   { start: lyrics[4].start, view: 'desk', action: 'pin' },
-  { start: lyrics[5].start, view: 'coat', action: 'takeCoat' },
+  { start: lyrics[5].start, view: 'desk', action: 'lastGlance' },
   { start: lyrics[6].start, view: 'walk', action: 'leave' },
   { start: lyrics[8].start, view: 'board', action: 'promise' },
   { start: 38.05, view: 'calendar', action: 'turn-week' },
@@ -58,36 +58,44 @@ type MouthShape = typeof mouthShapes[number];
 const parts = ['rearArm', 'rearLeg', 'frontLeg', 'body', 'frontArm', 'head'] as const;
 const passengerIds = [0, 1, 2, 3];
 const screenActions: Record<string, string> = {
-  pin: 'ROLLOUT · PINNED', refresh: 'A/B · STILL RUNNING', debug: 'CHECKING CHANGES',
-  draft: 'DRAFT · UNSENT', withdraw: 'DRAFT · UNSENT', incoming: 'INCOMING REVIEW',
-  reply: 'COMMENT · SENT', readReply: 'REPLY RECEIVED', ignore: 'A/B · STILL RUNNING',
+  pin: 'A/B DASHBOARD · PINNED', refresh: 'A/B · STILL RUNNING', debug: 'CHECKING CHANGES',
+  draft: 'DRAFT · UNSENT', withdraw: 'DRAFT · UNSENT',
+  reply: 'COMMENT · SENT',
   teammate: 'REVIEW IN PROGRESS', lastReview: 'FRONTIE · REVIEW', lastName: 'FRONTIE · LAST REVIEW',
 };
-const plates = ['terminal', 'desk', 'archive', 'outro', 'bedroom', 'threshold', 'switchroom', 'days-concourse', 'junction', 'days-desk'] as const;
+const plates = ['terminal', 'desk', 'archive', 'outro', 'bedroom', 'threshold', 'switchroom', 'days-concourse', 'junction', 'days-desk', 'weeks-desk', 'months-service', 'years-concourse'] as const;
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const timeText = (t: number) => `${Math.floor(t / 60)}:${Math.floor(t % 60).toString().padStart(2, '0')}`;
 const findAt = (t: number, marks: readonly number[]) => marks.reduce((result, mark, index) => t >= mark ? index : result, 0);
 const shotStarts = shots.map(({ start }) => start);
-const lyricStarts = lyrics.map(({ start }) => start);
+const lyricPreview = 0.24;
+const lyricStarts = lyrics.map(({ words }) => words[0] - lyricPreview);
 
 const Puppet = memo(function Puppet({ era, mouth = 0, shape = 'closed' }: { era: Performer; mouth?: number; shape?: MouthShape }) {
   const layout = layouts[era];
   if (!layout) return null;
-  const cutout = (part: typeof parts[number]) => {
+  const cutout = (part: typeof parts[number], extra?: CSSProperties, jaw = false) => {
     const box = layout.layers[part];
     return (
       // Cropped sprites preserve the measured offsets from the original rig.
       // eslint-disable-next-line @next/next/no-img-element
-      <img key={part} alt="" className={styles.cutout} data-part={part} draggable={false}
+      <img key={jaw ? 'jaw' : part} alt="" className={styles.cutout} data-part={part} data-jaw={jaw || undefined} draggable={false}
         src={`${art}/${era}-${part}.webp`}
-        style={{ left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.w * 100}%`, height: `${box.h * 100}%` }} />
+        style={{ left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.w * 100}%`, height: `${box.h * 100}%`, ...extra }} />
     );
   };
+  const talking = shape !== 'closed' && era !== 'teammate';
+  const head = layout.layers.head;
+  const pivotX = (layout.mouth.x - head.x) / head.w * 100;
+  const pivotY = (layout.mouth.y - head.y) / head.h * 100;
+  const seam = `${pivotX - 16}% ${pivotY - 5}%, ${pivotX - 9}% ${pivotY - 1}%, ${pivotX + 9}% ${pivotY - 1}%, ${pivotX + 16}% ${pivotY - 5}%`;
+  const reverseSeam = seam.split(', ').reverse().join(', ');
   return (
     <div className={styles.puppet} data-performer={era} style={{ aspectRatio: layout.ratio }} aria-hidden="true">
-      {parts.filter(part => part !== 'head').map(cutout)}
-      <div className={styles.faceRig}>
-        {cutout('head')}
+      {parts.filter(part => part !== 'head').map(part => cutout(part))}
+      <div className={styles.faceRig} data-articulating={talking} style={{ '--mouth-energy': mouth } as CSSProperties}>
+        {cutout('head', talking ? { clipPath: `polygon(0 0,100% 0,100% 100%,${pivotX + 16}% 100%, ${reverseSeam}, ${pivotX - 16}% 100%,0 100%)` } : undefined)}
+        {talking && cutout('head', { clipPath: `polygon(${seam},${pivotX + 16}% 100%,${pivotX - 16}% 100%)` }, true)}
         {era !== 'teammate' && <span className={styles.mouth} data-open={shape !== 'closed'} data-shape={shape} style={{ left: `${layout.mouth.x * 100}%`, top: `${layout.mouth.y * 100}%`, width: `${layout.mouth.w * 100}%`, '--mouth-energy': mouth } as CSSProperties}><i /></span>}
       </div>
     </div>
@@ -118,9 +126,14 @@ function footCycle(phase: number) {
   return { x: -0.5 * Math.cos(swing * Math.PI), lift: Math.sin(swing * Math.PI) };
 }
 
-const Passenger = memo(function Passenger({ index, time, speed = 1 }: { index: number; time: number; speed?: number }) {
+const Passenger = memo(function Passenger({ index, time, scale, speedX, speedY }: {
+  index: number; time: number; scale: number; speedX: number; speedY: number;
+}) {
   const pose = walkRigs[index];
-  const cycles = (time * (1.14 + index * 0.066) * speed + index * 0.28) % 1;
+  const cadence = 0.91 + index * 0.051;
+  const cycles = (time * cadence + index * 0.28) % 1;
+  // During contact, counter-travel by the distance the body covers in 62% of a stride.
+  const stance = 0.62 / (cadence * scale);
   const feet = { back: footCycle((cycles + 0.5) % 1), front: footCycle(cycles) };
   return <div className={styles.passenger} style={{ '--i': index, aspectRatio: pose.ratio, '--step-bob': Math.sin(cycles * Math.PI * 2) } as CSSProperties} aria-hidden="true">
     {travelerParts.map(part => {
@@ -130,7 +143,8 @@ const Passenger = memo(function Passenger({ index, time, speed = 1 }: { index: n
         // eslint-disable-next-line @next/next/no-img-element
         <img key={part} alt="" data-traveler-part={part} src={`${art}/traveler-${index + 1}-${part}.webp`} draggable={false}
           style={{ left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.w * 100}%`, height: `${box.h * 100}%`,
-            '--foot-x': foot?.x ?? 0, '--lift': foot?.lift ?? 0 } as CSSProperties} />
+            '--foot-x': (foot?.x ?? 0) * speedX * stance, '--foot-y': (foot?.x ?? 0) * speedY * stance,
+            '--lift': foot?.lift ?? 0 } as CSSProperties} />
       );
     })}
   </div>;
@@ -139,13 +153,12 @@ const Passenger = memo(function Passenger({ index, time, speed = 1 }: { index: n
 // Foot coordinates were measured against the tile seams in the respective plates.
 // A walker's origin is the point on the floor, not the top of the cutout.
 const corridorPaths = [
-  [[11, 86], [19, 84], [29, 82]], [[25, 82], [33, 79], [43, 76]],
-  [[39, 78], [46, 74], [54, 72]], [[51, 74], [57, 70], [63, 66]],
+  [[11, 86], [22, 84], [33, 83], [51, 71]],
+  [[25, 82], [36, 78], [48, 77], [63, 66]],
+  [[39, 78], [47, 74], [60, 72], [76, 62]],
+  [[51, 74], [55, 69], [68, 61], [89, 67]],
 ];
-const junctionPaths = [
-  [[29, 82], [39, 80], [50, 72]], [[43, 76], [51, 74], [63, 66]],
-  [[54, 72], [62, 70], [76, 62]], [[63, 66], [70, 64], [87, 67]],
-];
+const corridorDuration = lyrics[4].start - lyrics[0].start;
 const rainStreaks = Array.from({ length: 32 }, (_, i) => ({
   x: (i * 43.1) % 111 - 5, phase: (i * 0.38197) % 1, speed: 0.82 + (i % 7) * 0.116,
 }));
@@ -156,19 +169,73 @@ function Rainfall() {
   </div>;
 }
 
-function FloorTraffic({ progress, split, time }: { progress: number; split: boolean; time: number }) {
-  const paths = split ? junctionPaths : corridorPaths;
+function ArrivalPicture({ time, opacity, pulse }: { time: number; opacity: number; pulse: number }) {
+  const progress = clamp(time / shots[1].start);
+  return <div className={`${styles.stage} ${styles.arrivalPicture}`} data-era="days" data-shot="arrival" data-action="cross"
+    style={{ opacity, '--time': time, '--shot-progress': progress, '--pulse': pulse } as CSSProperties} aria-hidden="true">
+    <div className={styles.world}>
+      <div className={styles.plate} data-plate="threshold" style={{ backgroundImage: `url('${art}/threshold.webp')` }} />
+      <div className={styles.windowLight} />
+      <div className={styles.rain} />
+      <Rainfall />
+      <div className={styles.floorShadow} />
+      <Puppet era="days" />
+    </div>
+    <div className={styles.chromaticLight} />
+    <div className={styles.vignette} />
+    <div className={styles.title}><small>FRONT-LINE</small><strong>ETERNAL<br/>ROLLOUT</strong></div>
+  </div>;
+}
+
+function Calendar({ era, nextEra }: { era: Era; nextEra: Era }) {
+  const page = (label: Era) => <>
+    <small>TIME ELAPSED</small><strong>{label.toUpperCase()}</strong>
+    <span className={styles.calendarGrid}>
+      {Array.from({ length: 28 }, (_, index) => <i key={index} data-crossed={index < (label === 'years' ? 23 : label === 'months' ? 17 : label === 'weeks' ? 9 : 4)}>{index + 1}</i>)}
+    </span>
+  </>;
+  return <div className={styles.calendar} aria-hidden="true">
+    <div className={styles.calendarNext}>{page(nextEra)}</div>
+    <div className={styles.calendarLeaf}>
+      <div className={styles.calendarFace}>{page(era)}</div>
+      <div className={styles.calendarBack} />
+    </div>
+  </div>;
+}
+
+function KeyboardHands({ typing, right, left }: { typing: boolean; right: number; left: number }) {
+  return <div className={styles.keyboardHands} data-typing={typing} aria-hidden="true"
+    style={{ '--right-key': right, '--left-key': left } as CSSProperties}>
+    <i className={styles.rightKeycap} />
+    <span className={styles.rightKeyHand}>
+      <i className={styles.sleeveExtension} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className={styles.handSprite} alt="" src={`${art}/hand.webp`} draggable={false} />
+    </span>
+    {typing && <>
+      <i className={styles.leftKeycap} />
+      <span className={styles.leftKeyHand}>
+        <i className={styles.sleeveExtension} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className={styles.handSprite} alt="" src={`${art}/left-hand.webp`} draggable={false} />
+      </span>
+    </>}
+  </div>;
+}
+
+function FloorTraffic({ progress: p, time }: { progress: number; time: number }) {
+  const q = 1 - p;
   return <div className={styles.floorTraffic} aria-hidden="true">
-    {paths.map((path, index) => {
-      const [from, control, to] = path;
-      const p = progress;
-      const q = 1 - p;
-      const x = q * q * from[0] + 2 * q * p * control[0] + p * p * to[0];
-      const y = q * q * from[1] + 2 * q * p * control[1] + p * p * to[1];
+    {corridorPaths.map(([from, first, second, to], index) => {
+      const position = (axis: number) => q ** 3 * from[axis] + 3 * q * q * p * first[axis] + 3 * q * p * p * second[axis] + p ** 3 * to[axis];
+      const speed = (axis: number) => 3 * (q * q * (first[axis] - from[axis]) +
+        2 * q * p * (second[axis] - first[axis]) + p * p * (to[axis] - second[axis])) / corridorDuration;
+      const x = position(0);
+      const y = position(1);
       const scale = 0.47 + (y - 43) / 94;
       return <div key={index} data-floor-walker={index} className={styles.floorWalker}
-        style={{ left: `${x}%`, top: `${y}%`, '--walker-zoom': scale, '--walker-facing': 1 } as CSSProperties}>
-        <i/><Passenger index={index} time={time} speed={0.92} />
+        style={{ left: `${x}%`, top: `${y}%`, '--walker-zoom': scale, zIndex: Math.round(y) } as CSSProperties}>
+        <i/><Passenger index={index} time={time} scale={scale} speedX={speed(0)} speedY={speed(1) * 9 / 16} />
       </div>;
     })}
   </div>;
@@ -180,44 +247,59 @@ function Plane() {
 
 export function EternalRolloutExperience() {
   const audio = useRef<HTMLAudioElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [volume, setVolume] = useState(1);
   const [audioError, setAudioError] = useState(false);
   const eraIndex = findAt(time, eraStarts);
   const era = eras[eraIndex];
   const shotIndex = findAt(time, shotStarts);
   const shot = shots[shotIndex];
+  const shotProgress = clamp((time - shot.start) / ((shots[shotIndex + 1]?.start ?? duration) - shot.start));
   const cueIndex = findAt(time, lyricStarts);
   const line = lyrics[cueIndex];
-  const cue = time >= line.start && time < line.end + 0.18 ? line : undefined;
-  const activeWord = cue ? findAt(time, cue.words) : -1;
+  const cue = time >= lyricStarts[cueIndex] && time < line.end + 0.24 ? line : undefined;
+  const highlightClock = time + 0.085;
+  const activeWord = cue && highlightClock >= cue.words[0] ? findAt(highlightClock, cue.words) : -1;
   const [visemes, setVisemes] = useState<Uint8Array | null>(null);
   const accents = useRef<Uint8Array | null>(null);
   const nextEra = eras[Math.min(eraIndex + 1, eras.length - 1)];
   const isInsert = ['pin', 'refresh', 'draft', 'withdraw', 'reply', 'lastReview'].includes(shot.action);
+  const showsStation = isInsert || shot.action === 'teammate' || shot.action === 'lastName';
   const showsFolder = shot.view === 'archive' || shot.action === 'remember';
   const showsPhone = shot.action === 'ignore';
   const isActivation = shot.action === 'activate';
   const typing = shot.action === 'draft' || shot.action === 'withdraw' || shot.action === 'reply';
   const draft = 'I could use a hand.';
   const draftProgress = shot.action === 'draft' ? clamp((time - 85.44) / 1.85) : 1 - clamp((time - 89.84) / 1.05);
-  const reachKey = shot.action === 'pin'
-    ? clamp((time - 22.09) / 0.55) * (1 - clamp((time - 23.1) / 0.36))
-    : shot.action === 'refresh' ? Math.pow(Math.max(0, Math.sin(time * 4.2)), 5)
-    : clamp((time - shot.start) / 0.36);
-  const corridorProgress = clamp((time - lyrics[0].start) / (lyrics[4].start - lyrics[0].start));
-  const coatReach = clamp((time - 25.1) / 1.16);
-  const coatGrip = clamp((time - 26.28) / 0.41);
+  const keyTime = Math.max(0, time - shot.start);
+  const keyStroke = (position: number) => clamp(1.31 - Math.abs(position) / .092);
+  const rightPress = typing
+    ? keyStroke(keyTime % .26 - .13)
+    : shot.action === 'pin'
+      ? keyStroke(time - lyrics[4].words[5])
+      : keyStroke(keyTime % 1.7 - .76);
+  const leftPress = typing ? keyStroke((keyTime + .13) % .26 - .13) : 0;
+  const corridorProgress = clamp((time - lyrics[0].start) / corridorDuration);
   const coldProgress = clamp((time - lyrics[35].words[7]) / 0.46);
   const touch = time >= 5.18;
   const approach = clamp((time - 4.12) / (5.18 - 4.12));
   const release = clamp((time - 5.43) / 0.65);
   const fingertipOffset = (1 - approach * approach * (3 - 2 * approach)) * 55 + release * release * 52;
-  const wipeIndex = eraStarts.findIndex((boundary, index) => index > 0 && time >= boundary - 0.7 && time <= boundary + 0.55);
+  const corridorCut = [lyrics[0].start, lyrics[4].start].find(boundary => Math.abs(time - boundary) < .57);
+  const weekTurn = clamp((time - (eraStarts[1] - .65)) / 1.05);
+  const wipeIndex = eraStarts.findIndex((boundary, index) => index > 1 && time >= boundary - 0.7 && time <= boundary + 0.55);
   const wipeProgress = wipeIndex > 0 ? (time - eraStarts[wipeIndex] + 0.7) / 1.25 : 0;
   const isEmpty = shot.view === 'empty' || shot.view === 'departure';
-  const mouthFrame = cue && !isEmpty && time < cue.end ? (visemes?.[Math.floor(time * 50)] ?? 0) : 0;
+  const isArrival = shot.view === 'arrival';
+  const isDeparture = shot.view === 'departure';
+  const returnStart = duration - 2.45;
+  const returnProgress = clamp((time - returnStart) / 2.36);
+  const returnOpacity = returnProgress * returnProgress * (3 - 2 * returnProgress);
+  const frameIndex = Math.floor(time * 50);
+  const pulse = (accents.current?.[frameIndex] ?? 0) / 255;
+  const serviceLight = 1 - .66 * Math.max(0, 1 - Math.abs(time - lyrics[19].words[7]) / .27);
+  const mouthFrame = isEmpty ? 0 : (visemes?.[frameIndex] ?? 0);
   const mouthShape = mouthShapes[mouthFrame >> 5] ?? 'closed';
   const mouth = (mouthFrame & 31) / 31;
 
@@ -282,15 +364,8 @@ export function EternalRolloutExperience() {
     let last = -1;
     const tick = () => {
       const position = audio.current?.currentTime ?? 0;
-      const pulse = (accents.current?.[Math.floor(position * 50)] ?? 0) / 255;
-      stage.current?.style.setProperty('--pulse', pulse.toFixed(3));
-      const index = findAt(position, shotStarts);
-      const progress = clamp((position - shots[index].start) / ((shots[index + 1]?.start ?? duration) - shots[index].start));
-      stage.current?.style.setProperty('--shot-progress', progress.toFixed(4));
-      stage.current?.style.setProperty('--time', position.toFixed(3));
-      stage.current?.style.setProperty('--bedroom-progress', clamp((position - lyrics[31].start) / (lyrics[33].start - lyrics[31].start)).toFixed(4));
-      if (Math.floor(position * 30) !== last) {
-        last = Math.floor(position * 30);
+      if (Math.floor(position * 50) !== last) {
+        last = Math.floor(position * 50);
         setTime(position);
       }
       raf = requestAnimationFrame(tick);
@@ -314,26 +389,43 @@ export function EternalRolloutExperience() {
     });
   };
 
+  const seekPlayback = (position: number) => {
+    const player = audio.current;
+    if (!player) return;
+    player.currentTime = position;
+    setTime(position);
+  };
+
+  const changeVolume = (level: number) => {
+    const player = audio.current;
+    if (!player) return;
+    player.volume = level;
+    player.muted = false;
+    setVolume(level);
+  };
+
   return (
-    <main className={styles.page} style={{ '--transport-pulse': playing ? (accents.current?.[Math.floor(time * 50)] ?? 0) / 255 : 0 } as CSSProperties}>
+    <main className={styles.page} style={{ '--transport-pulse': playing ? pulse : 0 } as CSSProperties}>
       <section className={styles.deck} aria-label="Eternal Rollout music video">
-        <div ref={stage} className={styles.stage} data-era={era} data-shot={shot.view} data-action={shot.action} data-insert={isInsert} data-playing={playing} style={{
+        <div className={styles.stage} data-era={era} data-shot={shot.view} data-action={shot.action} data-insert={isInsert} data-playing={playing} style={{
+          '--time': time,
+          '--pulse': pulse,
+          '--shot-progress': shotProgress,
+          '--bedroom-progress': clamp((time - lyrics[31].start) / (lyrics[33].start - lyrics[31].start)),
           '--corridor-progress': corridorProgress,
-          '--coat-reach': coatReach * coatReach * (3 - 2 * coatReach),
-          '--coat-grip': coatGrip * coatGrip * (3 - 2 * coatGrip),
           '--cold': coldProgress,
-          '--reach-key': reachKey,
+          '--week-turn': weekTurn,
         } as CSSProperties}>
-          <div className={styles.world} aria-hidden="true">
+          {!isArrival && <div className={styles.world} aria-hidden="true">
             {plates.map(plate => <div key={plate} className={styles.plate} data-plate={plate} style={{ backgroundImage: `url('${art}/${plate}.webp')` }} />)}
             <div className={styles.windowLight} />
             <div className={styles.rain} />
-            {shot.action === 'cross' && <Rainfall />}
-            <Plane />
+            {shot.action === 'hover' &&
+              <div className={styles.serviceLight} style={{ opacity: serviceLight }} />}
+            {shot.view === 'board' && <Plane />}
             {(shot.action === 'stride' || shot.action === 'route') && <div className={styles.corridorSign}><small>FLIGHTS</small><b>A/B</b></div>}
-            {shot.action === 'route' || shot.action === 'stride' ? (
-              <FloorTraffic progress={clamp((time - shot.start) / ((shots[shotIndex + 1]?.start ?? duration) - shot.start))} split={shot.action === 'route'} time={time} />
-            ) : null}
+            {shot.action === 'persist' && <div className={styles.corridorSign}><small>FLIGHTS</small><b>A/B</b><em>IN PROGRESS</em></div>}
+            {(shot.action === 'route' || shot.action === 'stride') && <FloorTraffic progress={corridorProgress} time={time} />}
             <div className={styles.floorShadow} />
             <div className={styles.inkTide}><i/><i/><i/></div>
             {isEmpty && <div className={styles.emptyPlace}>
@@ -343,14 +435,13 @@ export function EternalRolloutExperience() {
               <img className={styles.coat} alt="" src={`${art}/coat.webp`} draggable={false} />
             </div>}
             <div className={styles.ribbon} />
-            {shot.action === 'takeCoat' && <div className={styles.coatRack}>
-              <i/><span className={styles.coatRackBase}/>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img alt="" src={`${art}/coat.webp`} draggable={false}/>
-            </div>}
-            {shot.action === 'teammate' && <Puppet era="teammate" />}
+            {(shot.action === 'teammate' || shot.action === 'incoming') && <Puppet era="teammate" />}
+            {shot.action === 'readReply' && <div className={styles.replyLight} />}
             {shot.view === 'bedroom' && <BedPuppet mouth={mouth} shape={mouthShape} />}
-            {!isEmpty && !isInsert && !isActivation && shot.view !== 'bedroom' && <Puppet key={era} era={era} mouth={mouth} shape={mouthShape} />}
+            {!isEmpty && !isInsert && !isActivation && shot.view !== 'bedroom' && shot.view !== 'calendar' &&
+              <Puppet key={era} era={era} mouth={mouth} shape={mouthShape} />}
+            {shot.action === 'lastGlance' && <div className={styles.counterForeground}
+              style={{ backgroundImage: `url('${art}/days-desk.webp')` }} />}
           {isActivation && <div className={styles.activation} data-active={touch} aria-hidden="true">
             <div className={styles.activationPlate}><i/><strong>A/B</strong><span/></div>
             <span className={styles.activationHand} style={{ '--fingertip-offset': `${fingertipOffset}%` } as CSSProperties}>
@@ -359,15 +450,12 @@ export function EternalRolloutExperience() {
               <img className={styles.handSprite} alt="" src={`${art}/hand.webp`} draggable={false}/>
             </span>
           </div>}
-          </div>
+          </div>}
 
           {shot.action === 'coldChair' && <div className={styles.coldLight} aria-hidden="true" />}
           <div className={styles.chromaticLight} aria-hidden="true"/>
-          <div className={styles.stationBoard} aria-hidden="true"><span>FLIGHTS / MFE</span><strong>ROLLOUT</strong><em>A/B &nbsp; IN PROGRESS</em></div>
-          <div className={styles.calendar} aria-hidden="true">
-            <div className={styles.calendarNext}><small>TIME ELAPSED</small><strong>{nextEra.toUpperCase()}</strong></div>
-            <div className={styles.calendarLeaf}><small>TIME ELAPSED</small><strong>{era.toUpperCase()}</strong><i/><i/><i/><i/></div>
-          </div>
+          <div className={styles.stationBoard} aria-hidden="true"><span>FLIGHTS / MFE</span><strong>A/B TEST</strong><em>IN PROGRESS</em></div>
+          {shot.view === 'calendar' && <Calendar era={era} nextEra={nextEra} />}
           {(shot.view === 'archive' || showsPhone) && <div className={styles.insertBacking} data-kind={showsPhone ? 'call' : 'file'} aria-hidden="true"><i/></div>}
           {showsFolder && <div className={styles.archive} aria-hidden="true">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -379,59 +467,63 @@ export function EternalRolloutExperience() {
             <img alt="" src={`${art}/days-head.webp`} draggable={false} />
           </div>}
           <div className={styles.dispatchDesk} aria-hidden="true"><i/><span/><span/></div>
-          <div className={styles.workstation} aria-hidden="true">
+          {showsStation && <div className={styles.workstation} aria-hidden="true">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className={styles.consoleProp} alt="" src={`${art}/console.webp`} draggable={false} />
             <div className={styles.review}>
               <small>FLIGHTS / MFE</small>
               <div><i/><i/><i/><i/><i/></div>
-              <b>{screenActions[shot.action] ?? 'ROLLOUT PENDING'}</b>
+              <b>{screenActions[shot.action] ?? 'A/B · IN PROGRESS'}</b>
               {(shot.action === 'draft' || shot.action === 'withdraw') && <p className={styles.unsentText}>
                 {draft.slice(0, Math.round(draft.length * draftProgress))}<i/>
               </p>}
             </div>
-          </div>
+            {isInsert && <KeyboardHands typing={typing} right={rightPress} left={leftPress} />}
+          </div>}
           {showsPhone && <div className={styles.phone} aria-hidden="true">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img alt="" src={`${art}/phone.webp`} draggable={false} /><i/>
           </div>}
-          {isInsert && (
-            <div className={styles.insertGesture} data-typing={typing} aria-hidden="true">
-              <span className={styles.hand}>
-                <i className={styles.sleeveExtension}/>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img className={styles.handSprite} alt="" src={`${art}/hand.webp`} draggable={false} />
-              </span>
-              {(shot.action === 'draft' || shot.action === 'withdraw' || shot.action === 'reply') && <span className={styles.leftHand}>
-                <i className={styles.sleeveExtension}/>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img className={styles.handSprite} alt="" src={`${art}/left-hand.webp`} draggable={false} />
-              </span>}
-            </div>
-          )}
           <div className={styles.flashbackCut} key={`cut-${shotIndex}`} aria-hidden="true" />
           <div className={styles.vignette} aria-hidden="true" />
+          {corridorCut != null &&
+            <div className={styles.corridorPillar} aria-hidden="true"
+              style={{ '--cut-progress': clamp((time - corridorCut + .57) / 1.14) } as CSSProperties} />}
+          {weekTurn > 0 && weekTurn < 1 && <div className={styles.weekTurn} aria-hidden="true"><i /></div>}
           {wipeIndex > 0 && <div className={styles.eraWipe} data-next={eras[wipeIndex]} aria-hidden="true" style={{ '--wipe': wipeProgress } as CSSProperties}><i/><i/></div>}
           <header className={styles.chapter} aria-hidden="true"><i /> <span>{era.toUpperCase()}</span></header>
-          {cue && <div key={cueIndex} className={styles.lyric} data-line={cueIndex} aria-label={cue.text}>
+          {cue && <div key={cueIndex} className={styles.lyric} data-line={cueIndex} data-preview={activeWord < 0} aria-label={cue.text}>
             {cue.text.split(' ').map((word,i,array) => <span key={i} data-word={word.toLowerCase().replace(/[^a-z]/g, '')} data-state={i === activeWord ? 'current' : i < activeWord ? 'past' : 'future'}>{word}{i < array.length - 1 ? ' ' : ''}</span>)}
           </div>}
-          {shot.view === 'arrival' && <div className={styles.title} aria-hidden="true"><small>FRONT-LINE</small><strong>ETERNAL<br/>ROLLOUT</strong></div>}
-          {shot.view === 'departure' && <div className={styles.closing} aria-hidden="true"><span>ROLLOUT PENDING</span></div>}
-          <div className={styles.gateDevice}>
-            <div className={styles.telemetry} data-live={playing} aria-hidden="true">
-              <i className={styles.telemetryLed}/>
-              <time>{timeText(time)}</time>
-              <div className={styles.telemetryTrack} style={{ '--progress': `${time / duration * 100}%` } as CSSProperties}/>
-              <div className={styles.signalDots}>{Array.from({ length: 10 }, (_, n) => <i key={n} style={{ '--lamp': n } as CSSProperties}/>)}</div>
-            </div>
+          {(isArrival || (isDeparture && returnProgress > 0)) &&
+            <ArrivalPicture time={isArrival ? time : time - duration} opacity={isArrival ? 1 : returnOpacity} pulse={pulse} />}
+          <div className={styles.gateDevice} role="group" aria-label="Controles de reproducción">
             <button type="button" className={styles.transportKey} aria-label={playing ? 'Pause' : 'Play'} data-active={playing} onClick={togglePlayback}>
               <span aria-hidden="true">{playing ? 'Ⅱ' : '▶'}</span>
             </button>
+            <label className={styles.gateTimeline}>
+              <span className={styles.gateReadout} aria-hidden="true">
+                <time>{timeText(time)}</time><span> / {timeText(duration)}</span>
+                <span className={styles.signalDots}>{Array.from({ length: 8 }, (_, n) => <i key={n} style={{ '--lamp': n } as CSSProperties} />)}</span>
+              </span>
+              <input className={styles.gateSlider} aria-label="Posición" aria-valuetext={`${timeText(time)} de ${timeText(duration)}`}
+                type="range" min={0} max={duration} step={0.01} value={time} onChange={(event) => seekPlayback(event.currentTarget.valueAsNumber)}
+                style={{ '--level': `${time / duration * 100}%` } as CSSProperties} />
+            </label>
+            <label className={styles.gateVolume}>
+              <span aria-hidden="true">VOL</span>
+              <input className={styles.gateSlider} aria-label="Volumen" aria-valuetext={`${Math.round(volume * 100)} %`}
+                type="range" min={0} max={100} step={1} value={volume * 100} onChange={(event) => changeVolume(event.currentTarget.valueAsNumber / 100)}
+                style={{ '--level': `${volume * 100}%` } as CSSProperties} />
+            </label>
           </div>
         </div>
         {audioError && <p className={styles.error} role="status">The track could not load.</p>}
-        <audio ref={audio} src={audioSrc} preload="auto" autoPlay loop onPlay={() => { setPlaying(true); setAudioError(false); }} onPause={() => setPlaying(false)} onError={() => setAudioError(true)} />
+        <audio ref={audio} src={audioSrc} preload="auto" autoPlay loop onPlay={() => { setPlaying(true); setAudioError(false); }}
+          onPause={(event) => { setPlaying(false); setTime(event.currentTarget.currentTime); }}
+          onSeeked={(event) => setTime(event.currentTarget.currentTime)}
+          onVolumeChange={(event) => setVolume(event.currentTarget.muted ? 0 : event.currentTarget.volume)}
+          onError={() => setAudioError(true)} />
       </section>
     </main>
   );

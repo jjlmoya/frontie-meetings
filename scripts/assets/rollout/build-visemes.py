@@ -40,13 +40,24 @@ def phones_for(word, pronunciation):
 
 def schedule(phones, start, end):
     # Consonants are short; a sung vowel takes most of the word's available time.
-    weights = [3.4 if phone[-1:].isdigit() else 0.55 if BY_PHONE.get(phone) == CLOSED else 0.8 for phone in phones]
+    weights = [3.4 if phone[-1:].isdigit() else 0.95 if BY_PHONE.get(phone) == CLOSED else 0.8 for phone in phones]
     total = sum(weights)
+    lengths = [(end - start) * weight / total for weight in weights]
+    # Keep a visible seal even inside quickly sung words, borrowing time from vowels.
+    # Cap it for very short words so an entire vowel cannot disappear.
+    minimum_seal = min(0.055, (end - start) * 0.2)
+    borrow = sum(max(0, minimum_seal - length) for phone, length in zip(phones, lengths) if BY_PHONE.get(phone) == CLOSED)
+    vowels = sum(length for phone, length in zip(phones, lengths) if phone[-1:].isdigit())
     cursor = start
     starts = []
-    for weight in weights:
+    for phone, length in zip(phones, lengths):
         starts.append(cursor)
-        cursor += (end - start) * weight / total
+        if vowels > borrow:
+            if BY_PHONE.get(phone) == CLOSED:
+                length = max(length, minimum_seal)
+            elif phone[-1:].isdigit():
+                length *= 1 - borrow / vowels
+        cursor += length
     return starts
 
 
@@ -69,7 +80,9 @@ def build(phrases, envelope):
                 shape = BY_PHONE.get(phone, NEUTRAL)
                 if shape == CLOSED:
                     continue
-                amount = max(3, min(31, round(level * 31 / 255)))
+                # De-emphasize single-frame peaks while preserving the gate and consonant timing.
+                softened = (2 * level + envelope[max(0, i - 1)] + envelope[min(len(envelope) - 1, i + 1)]) / 4
+                amount = max(3, min(31, round(softened * 31 / 255)))
                 output[i] = (shape << 5) | amount
     return output
 

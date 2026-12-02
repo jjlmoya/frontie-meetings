@@ -5,7 +5,7 @@ The page plays the untouched 149.960-second [Suno master](https://suno.com/s/RAl
 ```sh
 python3 scripts/assets/rollout/build-cues.py scripts/assets/rollout/stems public/assets/rollout
 uv run --python 3.11 --with faster-whisper python scripts/assets/rollout/transcribe.py scripts/assets/rollout/stems/lead.wav /tmp/eternal-rollout-voice-words.json
-python3 scripts/assets/rollout/align.py /tmp/eternal-rollout-voice-words.json src/data/rolloutLyrics.json
+python3 scripts/assets/rollout/align.py /tmp/eternal-rollout-voice-words.json src/data/rolloutLyrics.json public/assets/rollout/vocal.bin
 uv run --python 3.11 --with cmudict python scripts/assets/rollout/build-visemes.py src/data/rolloutLyrics.json public/assets/rollout/vocal.bin public/assets/rollout/visemes.bin
 node scripts/assets/rollout/build-layers.mjs scripts/assets/rollout/ink-source
 ```
