@@ -3,6 +3,20 @@ import { ANIME_AUDIO, ANIME_TITLE } from '@/data/animeOpening';
 
 export const MEETINGS_CONFIG: readonly MeetingConfig[] = [
   {
+    id: 'rollout',
+    name: 'Eternal Rollout',
+    type: 'creative',
+    schedule: [],
+    assets: { audio: '/assets/rollout/master.m4a' },
+    style: {
+      fontFamily: 'Georgia, serif',
+      fallbackFont: 'Georgia, serif',
+      primaryColor: '#daa979',
+      backgroundColor: '#110e19',
+      textAnimation: 'funky-chaos',
+    },
+  },
+  {
     id: 'funk',
     name: 'Front-Line: Green Light Funk',
     type: 'creative',

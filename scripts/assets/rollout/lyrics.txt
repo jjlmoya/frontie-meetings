@@ -1,0 +1,39 @@
+Day one, I watched the test go live
+We sent a slice of traffic through
+The same flight funnel they'd been using
+Ran on the microfrontend too
+I kept the rollout page pinned up
+I checked it as I took my coat
+I thought we'd switch the rest that week
+I sent the team a hopeful note
+I thought I had the time to wait
+
+Weeks in, I'd open it at dawn
+And find the same small slice still there
+I scrolled back through the older work
+frontend-html5
+And OF2 came back to me
+I read the words we'd written then
+The way you read your younger self
+To hear how sure you used to sound
+I closed the page and checked again
+
+Months in, we took it line by line
+I knew what I was scared to change
+I knew what we could not hang on to
+I wrote a note to ask for help
+And left it sitting in my drafts
+A teammate asked me what I'd found
+I sent a comment on the code
+Then stayed to read what they wrote back
+I stopped picking up after dark
+
+Years in, the A/B test still runs
+The full rollout is still ahead
+I see a teammate make a start
+I take the next thing off the list
+Some mornings I could not get up
+Some nights I left the screen on blue
+I died before the rollout came
+My name stayed on the last review
+The test still runs. My chair is cold.

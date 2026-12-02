@@ -24,6 +24,13 @@ const titleFontById: Record<string, string> = {
   'xmas-2': 'Baskerville, Times New Roman, serif',
 };
 
+const coverById: Record<string, string> = {
+  jazz: '/assets/jazz/layers/jazz-banner.webp',
+  anime: '/assets/covers-art/anime-kamehameha.webp',
+  funk: '/assets/covers-art/green-light-funk.webp',
+  rollout: '/assets/covers-art/eternal-rollout.webp',
+};
+
 export function SongSelector() {
   return (
     <main className={styles.page}>
@@ -48,7 +55,7 @@ export function SongSelector() {
       <section className={styles.grid} aria-label="Songs">
         {MEETINGS_CONFIG.map((song, index) => (
           <Link
-            className={`${styles.card} ${song.id === 'wannabe' ? styles.wannabeCard : ''} ${song.id === 'jazz' ? styles.jazzCard : ''} ${song.id === 'winter' ? styles.winterCard : ''} ${song.id === 'anime' ? styles.animeCard : ''} ${song.id === 'funk' ? styles.funkCard : ''}`}
+            className={`${styles.card} ${song.id === 'rollout' ? styles.rolloutCard : ''} ${song.id === 'wannabe' ? styles.wannabeCard : ''} ${song.id === 'jazz' ? styles.jazzCard : ''} ${song.id === 'winter' ? styles.winterCard : ''} ${song.id === 'anime' ? styles.animeCard : ''} ${song.id === 'funk' ? styles.funkCard : ''}`}
             href={`/?config=${encodeURIComponent(song.id)}`}
             key={song.id}
             style={{
@@ -60,12 +67,10 @@ export function SongSelector() {
             <div className={styles.art}>
               <Image
                 className={styles.coverImage}
-                src={song.id === 'jazz'
-                  ? '/assets/jazz/layers/jazz-banner.webp'
-                  : `/assets/covers-art/${song.id === 'anime' ? 'anime-kamehameha' : song.id === 'funk' ? 'green-light-funk' : song.id}.webp`}
+                src={coverById[song.id] ?? `/assets/covers-art/${song.id}.webp`}
                 alt=""
                 fill
-                sizes="(max-width: 720px) 94vw, (max-width: 1200px) 46vw, 44vw"
+                sizes={song.id === 'rollout' ? '(max-width: 1440px) 96vw, 1380px' : '(max-width: 720px) 94vw, (max-width: 1200px) 46vw, 44vw'}
                 priority={index < 4}
               />
               {song.id !== 'winter' && (
