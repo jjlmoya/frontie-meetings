@@ -55,7 +55,7 @@ export function SongSelector() {
       <section className={styles.grid} aria-label="Songs">
         {MEETINGS_CONFIG.map((song, index) => (
           <Link
-            className={`${styles.card} ${song.id === 'rollout' ? styles.rolloutCard : ''} ${song.id === 'wannabe' ? styles.wannabeCard : ''} ${song.id === 'jazz' ? styles.jazzCard : ''} ${song.id === 'winter' ? styles.winterCard : ''} ${song.id === 'anime' ? styles.animeCard : ''} ${song.id === 'funk' ? styles.funkCard : ''}`}
+            className={`${styles.card} ${song.id === 'prisma' ? styles.prismaCard : ''} ${song.id === 'rollout' ? styles.rolloutCard : ''} ${song.id === 'wannabe' ? styles.wannabeCard : ''} ${song.id === 'jazz' ? styles.jazzCard : ''} ${song.id === 'winter' ? styles.winterCard : ''} ${song.id === 'anime' ? styles.animeCard : ''} ${song.id === 'funk' ? styles.funkCard : ''}`}
             href={`/?config=${encodeURIComponent(song.id)}`}
             key={song.id}
             style={{
@@ -73,13 +73,19 @@ export function SongSelector() {
                 sizes={song.id === 'rollout' ? '(max-width: 1440px) 96vw, 1380px' : '(max-width: 720px) 94vw, (max-width: 1200px) 46vw, 44vw'}
                 priority={index < 4}
               />
-              {song.id !== 'winter' && (
+              {song.id !== 'winter' && song.id !== 'prisma' && (
                 <>
                   <span className={styles.artShade} />
                   <span className={styles.songName} lang={song.id === 'anime' ? 'ja' : undefined}>{song.name.trim()}</span>
                 </>
               )}
             </div>
+            {song.id === 'prisma' && (
+              <span className={styles.prismaTitle}>
+                <span className={styles.prismaKicker} aria-hidden="true">STORYBOOK / PRODUCT PR</span>
+                <strong>{song.name.trim()}</strong>
+              </span>
+            )}
           </Link>
         ))}
       </section>

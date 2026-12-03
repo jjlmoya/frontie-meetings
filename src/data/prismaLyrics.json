@@ -1,0 +1,455 @@
+[
+  {
+    "start": 1.84,
+    "end": 3.69,
+    "es": "Front-Line recibe un icono.",
+    "en": "Front-Line gets an icon.",
+    "words": [
+      1.755,
+      2.36,
+      2.74,
+      2.9
+    ]
+  },
+  {
+    "start": 3.69,
+    "end": 5.562,
+    "es": "Abro el Figma que mandaron.",
+    "en": "I open the Figma they sent.",
+    "words": [
+      3.605,
+      3.88,
+      4.04,
+      4.38,
+      4.62
+    ]
+  },
+  {
+    "start": 5.562,
+    "end": 7.61,
+    "es": "Pongo al lado su PR.",
+    "en": "I put their PR beside it.",
+    "words": [
+      5.477,
+      5.74,
+      5.98,
+      6.26,
+      6.66
+    ]
+  },
+  {
+    "start": 7.61,
+    "end": 10.87,
+    "es": "Veamos qué ha cambiado.",
+    "en": "Let's see what changed.",
+    "words": [
+      7.525,
+      8.18,
+      8.34,
+      8.48
+    ]
+  },
+  {
+    "start": 10.87,
+    "end": 14.923,
+    "es": "Es la bandera de México.",
+    "en": "It's the flag of Mexico.",
+    "words": [
+      10.785,
+      11.08,
+      11.3,
+      11.96,
+      12.32
+    ]
+  },
+  {
+    "start": 14.923,
+    "end": 18.681,
+    "es": "Todos dicen lo de siempre.",
+    "en": "Everyone says the usual.",
+    "words": [
+      14.838,
+      15.22,
+      15.66,
+      15.92,
+      16.12
+    ]
+  },
+  {
+    "start": 18.681,
+    "end": 21.451,
+    "es": "«¡Medio mega!», grita el coro.",
+    "en": "“Half a meg!” shouts the chorus.",
+    "words": [
+      18.596,
+      18.92,
+      19.4,
+      19.82,
+      20.04
+    ]
+  },
+  {
+    "start": 21.451,
+    "end": 24.418,
+    "es": "Y hasta el águila se ofende.",
+    "en": "Even the eagle takes offense.",
+    "words": [
+      21.366,
+      21.5,
+      21.8,
+      22.06,
+      22.52,
+      22.74
+    ]
+  },
+  {
+    "start": 24.418,
+    "end": 26.598,
+    "es": "¡Quieto ahí, quieto ahí!",
+    "en": "Freeze! Freeze right there!",
+    "words": [
+      24.333,
+      24.76,
+      25.32,
+      25.72
+    ]
+  },
+  {
+    "start": 26.598,
+    "end": 30.111,
+    "es": "Figma junto al PR.",
+    "en": "Figma next to the PR.",
+    "words": [
+      26.513,
+      27.06,
+      27.5,
+      28.06
+    ]
+  },
+  {
+    "start": 30.111,
+    "end": 32.595,
+    "es": "Que lo cante el snapshot,",
+    "en": "Let the snapshot sing it out.",
+    "words": [
+      30.026,
+      30.14,
+      30.4,
+      31.06,
+      31.24
+    ]
+  },
+  {
+    "start": 32.595,
+    "end": 36.594,
+    "es": "¿qué se ha movido esta vez?",
+    "en": "What shifted this time?",
+    "words": [
+      32.51,
+      32.68,
+      32.9,
+      33.06,
+      33.68,
+      34.1
+    ]
+  },
+  {
+    "start": 36.594,
+    "end": 40.282,
+    "es": "La bandera de Polonia,",
+    "en": "The flag of Poland,",
+    "words": [
+      36.509,
+      36.74,
+      37.36,
+      37.66
+    ]
+  },
+  {
+    "start": 40.282,
+    "end": 43.897,
+    "es": "rojo arriba, blanco abajo.",
+    "en": "red on top, white below.",
+    "words": [
+      40.197,
+      40.62,
+      41.24,
+      41.54
+    ]
+  },
+  {
+    "start": 43.897,
+    "end": 46.68,
+    "es": "Blanco arriba, rojo abajo.",
+    "en": "White on top, red below.",
+    "words": [
+      43.812,
+      44.34,
+      44.98,
+      45.3
+    ]
+  },
+  {
+    "start": 46.68,
+    "end": 51.284,
+    "es": "Dos colores, ¡qué trabajo!",
+    "en": "Two colors. What a job!",
+    "words": [
+      46.595,
+      46.94,
+      47.96,
+      48.66
+    ]
+  },
+  {
+    "start": 51.284,
+    "end": 55.348,
+    "es": "Si un layout pide otra cosa",
+    "en": "If a layout needs a tweak",
+    "words": [
+      51.199,
+      51.4,
+      51.72,
+      52.14,
+      52.56,
+      52.84
+    ]
+  },
+  {
+    "start": 55.348,
+    "end": 58.935,
+    "es": "por un caso de producto,",
+    "en": "for a specific product case,",
+    "words": [
+      55.263,
+      55.52,
+      55.72,
+      56.14,
+      56.44
+    ]
+  },
+  {
+    "start": 58.935,
+    "end": 61.706,
+    "es": "van con sx por su lado.",
+    "en": "they handle it with sx,",
+    "words": [
+      58.85,
+      59.06,
+      59.4,
+      59.9,
+      60.18,
+      60.42
+    ]
+  },
+  {
+    "start": 61.706,
+    "end": 66.366,
+    "es": "sin tocar lo que es de todos.",
+    "en": "and leave the shared styles alone.",
+    "words": [
+      61.621,
+      61.9,
+      62.8,
+      63.2,
+      63.48,
+      63.84,
+      64.1
+    ]
+  },
+  {
+    "start": 66.366,
+    "end": 70.102,
+    "es": "Ya cuadra con el diseño.",
+    "en": "It matches the design now.",
+    "words": [
+      66.281,
+      66.6,
+      66.98,
+      67.4,
+      67.66
+    ]
+  },
+  {
+    "start": 70.102,
+    "end": 73.824,
+    "es": "Reviso el diff paso a paso.",
+    "en": "I check the diff line by line.",
+    "words": [
+      70.017,
+      70.6,
+      70.8,
+      71.06,
+      71.48,
+      71.66
+    ]
+  },
+  {
+    "start": 73.824,
+    "end": 76.236,
+    "es": "Y al mirar qué Prisma usan,",
+    "en": "Then I see their Prisma version",
+    "words": [
+      73.739,
+      73.86,
+      74.22,
+      74.68,
+      74.86,
+      75.38
+    ]
+  },
+  {
+    "start": 76.236,
+    "end": 80.897,
+    "es": "me quedo con el sello en alto.",
+    "en": "and my stamp stops in midair.",
+    "words": [
+      76.151,
+      76.3,
+      77.06,
+      77.84,
+      78.2,
+      78.84,
+      79.08
+    ]
+  },
+  {
+    "start": 80.897,
+    "end": 84.216,
+    "es": "«¿Subiste por fin de major?»",
+    "en": "“Did you upgrade to the new major?”",
+    "words": [
+      80.812,
+      81.48,
+      81.88,
+      82.24,
+      82.54
+    ]
+  },
+  {
+    "start": 84.216,
+    "end": 88.603,
+    "es": "«Voy por la que me dejaron».",
+    "en": "“I'm on the one I inherited.”",
+    "words": [
+      84.131,
+      84.42,
+      84.8,
+      85.08,
+      85.5,
+      86.0
+    ]
+  },
+  {
+    "start": 88.603,
+    "end": 91.703,
+    "es": "«Quince versiones después,",
+    "en": "“Fifteen versions later,",
+    "words": [
+      88.518,
+      89.12,
+      90.08
+    ]
+  },
+  {
+    "start": 91.703,
+    "end": 95.597,
+    "es": "¿cuándo vais a dar el salto?»",
+    "en": "when are you making the jump?”",
+    "words": [
+      91.618,
+      92.14,
+      92.8,
+      93.22,
+      93.78,
+      94.14
+    ]
+  },
+  {
+    "start": 95.597,
+    "end": 97.799,
+    "es": "¡Quieto ahí, quieto ahí!",
+    "en": "Freeze! Freeze right there!",
+    "words": [
+      95.512,
+      96.04,
+      96.58,
+      96.98
+    ]
+  },
+  {
+    "start": 97.799,
+    "end": 101.33,
+    "es": "Figma junto al PR.",
+    "en": "Figma next to the PR.",
+    "words": [
+      97.714,
+      98.3,
+      98.7,
+      99.26
+    ]
+  },
+  {
+    "start": 101.33,
+    "end": 103.864,
+    "es": "Que lo cante el snapshot,",
+    "en": "Let the snapshot sing it out.",
+    "words": [
+      101.245,
+      101.38,
+      101.66,
+      102.28,
+      102.48
+    ]
+  },
+  {
+    "start": 103.864,
+    "end": 106.918,
+    "es": "¿qué se ha movido esta vez?",
+    "en": "What shifted this time?",
+    "words": [
+      103.779,
+      103.92,
+      104.1,
+      104.28,
+      104.86,
+      105.32
+    ]
+  },
+  {
+    "start": 106.918,
+    "end": 110.446,
+    "es": "«¡En el próximo sprint!»",
+    "en": "“Next sprint!”",
+    "words": [
+      106.833,
+      107.1,
+      107.28,
+      108.02
+    ]
+  },
+  {
+    "start": 110.446,
+    "end": 113.431,
+    "es": "«¿De qué año es ese sprint?»",
+    "en": "“Which year is that sprint in?”",
+    "words": [
+      110.361,
+      110.52,
+      110.72,
+      110.96,
+      111.2,
+      111.6
+    ]
+  },
+  {
+    "start": 113.431,
+    "end": 116.52,
+    "es": "¡Quieto ahí!",
+    "en": "Freeze right there!",
+    "words": [
+      113.346,
+      113.84
+    ]
+  }
+]
