@@ -25,6 +25,7 @@ const titleFontById: Record<string, string> = {
 };
 
 const coverById: Record<string, string> = {
+  prisma: '/assets/covers-art/prisma-home-banner.webp',
   jazz: '/assets/jazz/layers/jazz-banner.webp',
   anime: '/assets/covers-art/anime-kamehameha.webp',
   funk: '/assets/covers-art/green-light-funk.webp',
@@ -73,19 +74,13 @@ export function SongSelector() {
                 sizes={song.id === 'rollout' ? '(max-width: 1440px) 96vw, 1380px' : '(max-width: 720px) 94vw, (max-width: 1200px) 46vw, 44vw'}
                 priority={index < 4}
               />
-              {song.id !== 'winter' && song.id !== 'prisma' && (
+              {song.id !== 'winter' && (
                 <>
                   <span className={styles.artShade} />
                   <span className={styles.songName} lang={song.id === 'anime' ? 'ja' : undefined}>{song.name.trim()}</span>
                 </>
               )}
             </div>
-            {song.id === 'prisma' && (
-              <span className={styles.prismaTitle}>
-                <span className={styles.prismaKicker} aria-hidden="true">STORYBOOK / PRODUCT PR</span>
-                <strong>{song.name.trim()}</strong>
-              </span>
-            )}
           </Link>
         ))}
       </section>
