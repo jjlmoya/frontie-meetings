@@ -267,9 +267,51 @@
   letter-spacing: -.075em;
   text-wrap: initial;
 }
+.prismaCard {
+  border-color: #6751bf;
+  background: #171144;
+  box-shadow: 0 8px 26px rgba(13, 9, 53, .42), inset 0 0 0 1px rgba(255,255,255,.08);
+}
+.prismaCard:hover,
+.prismaCard:focus-visible {
+  border-color: #a594ff;
+  box-shadow: 0 12px 30px rgba(24, 15, 98, .42), 0 0 22px rgba(132, 111, 255, .22);
+}
+.prismaCard .art { aspect-ratio: 1.78 / 1; background: #7e61e8; }
+.prismaCard .art::before { content: none; }
+.prismaCard .art::after { border-left-color: #4aa7ff; }
+.prismaCard .coverImage,
+.prismaCard:hover .coverImage { object-position: center; filter: none; }
+.prismaCard .artShade {
+  background: linear-gradient(0deg, rgba(20, 13, 67, .5), transparent 34%);
+}
+.prismaTitle {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px 9px;
+  background: linear-gradient(90deg, #f8f6ff, #ebe7ff);
+  color: #21154f;
+}
+.prismaKicker {
+  color: #6356a9;
+  font: 800 9px/1.1 var(--font-geist-sans), Arial, sans-serif;
+  letter-spacing: .12em;
+}
+.prismaTitle strong {
+  font: 800 clamp(15px, 1.45vw, 21px)/1.08 var(--font-geist-sans), Arial, sans-serif;
+  letter-spacing: -.035em;
+  text-align: right;
+}
 @media (max-width: 720px) {
   .rolloutCard .art { aspect-ratio: 2.15 / 1; }
   .rolloutCard .coverImage { object-position: 69% 46%; }
+  .prismaCard .art { aspect-ratio: 1.78 / 1; }
+  .prismaTitle { min-height: 46px; gap: 7px; padding: 8px 10px; }
+  .prismaKicker { font-size: 8px; }
+  .prismaTitle strong { font-size: clamp(14px, 4vw, 18px); }
 }
 .wannabeCard .artShade {
   background: linear-gradient(90deg, rgba(19, 8, 21, .9), rgba(19, 8, 21, .65) 28%, rgba(19, 8, 21, .18) 62%, transparent), linear-gradient(0deg, rgba(10, 7, 12, .44), transparent 60%);

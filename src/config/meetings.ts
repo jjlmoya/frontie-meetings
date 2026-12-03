@@ -1,7 +1,22 @@
 import type { MeetingConfig } from '@/types';
+import { PRISMA_AUDIO, PRISMA_TITLE } from '@/data/prisma';
 import { ANIME_AUDIO, ANIME_TITLE } from '@/data/animeOpening';
 
 export const MEETINGS_CONFIG: readonly MeetingConfig[] = [
+  {
+    id: 'prisma',
+    name: PRISMA_TITLE,
+    type: 'creative',
+    schedule: [],
+    assets: { audio: PRISMA_AUDIO },
+    style: {
+      fontFamily: 'Georgia, serif',
+      fallbackFont: 'Georgia, serif',
+      primaryColor: '#4aa7ff',
+      backgroundColor: '#16252a',
+      textAnimation: 'funky-chaos',
+    },
+  },
   {
     id: 'rollout',
     name: 'Eternal Rollout',
