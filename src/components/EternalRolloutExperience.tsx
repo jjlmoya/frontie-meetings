@@ -10,6 +10,7 @@ import styles from './EternalRolloutExperience.module.css';
 const duration = 149.96;
 const audioSrc = '/assets/rollout/master.m4a';
 const art = '/assets/rollout/layers';
+const bedroomCut = lyrics[33].words[2] + .3;
 const layouts: Partial<Record<string, typeof rig.days>> = rig;
 const eras = ['days', 'weeks', 'months', 'years'] as const;
 const eraStarts = [0, lyrics[9].start, lyrics[18].start, lyrics[27].start];
@@ -45,7 +46,7 @@ const shots = [
   { start: lyrics[30].start, view: 'desk', action: 'lastReview' },
   { start: lyrics[31].start, view: 'bedroom', action: 'collapse' },
   { start: lyrics[32].start, view: 'bedroom', action: 'blueScreen' },
-  { start: lyrics[33].start, view: 'empty', action: 'blackout' },
+  { start: bedroomCut, view: 'empty', action: 'blackout' },
   { start: lyrics[34].start, view: 'empty', action: 'lastName' },
   { start: lyrics[35].start, view: 'empty', action: 'coldChair' },
   { start: lyrics[35].end, view: 'departure', action: 'lights' },
@@ -61,7 +62,7 @@ const screenActions: Record<string, string> = {
   pin: 'A/B DASHBOARD · PINNED', refresh: 'A/B · STILL RUNNING', debug: 'CHECKING CHANGES',
   draft: 'DRAFT · UNSENT', withdraw: 'DRAFT · UNSENT',
   reply: 'COMMENT · SENT',
-  teammate: 'REVIEW IN PROGRESS', lastReview: 'FRONTIE · REVIEW', lastName: 'FRONTIE · LAST REVIEW',
+  teammate: 'REVIEW IN PROGRESS', lastReview: 'FRONTIE · REVIEW',
 };
 const plates = ['terminal', 'desk', 'archive', 'outro', 'bedroom', 'threshold', 'switchroom', 'days-concourse', 'junction', 'days-desk', 'weeks-desk', 'months-service', 'years-concourse'] as const;
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
@@ -102,13 +103,13 @@ const Puppet = memo(function Puppet({ era, mouth = 0, shape = 'closed' }: { era:
   );
 });
 
-function BedPuppet({ shape, mouth }: { shape: MouthShape; mouth: number }) {
-  return <div className={styles.bedPuppet} aria-hidden="true">
+function BedPuppet({ shape, mouth, visible }: { shape: MouthShape; mouth: number; visible: boolean }) {
+  return <div className={styles.bedPuppet} hidden={!visible} aria-hidden="true">
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img className={styles.bedBody} alt="" src={`${art}/bed-body.webp`} draggable={false} />
+    <img className={styles.bedBody} alt="" src={`${art}/bed-body.webp`} draggable={false} decoding="sync" />
     <div className={styles.bedFace}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img alt="" src={`${art}/bed-head.webp`} draggable={false} />
+      <img alt="" src={`${art}/bed-head.webp`} draggable={false} decoding="sync" />
       <div className={styles.bedMouthRig}>
         <span className={styles.mouth} data-shape={shape} data-open={shape !== 'closed'}
           style={{ '--mouth-energy': mouth } as CSSProperties}><i /></span>
@@ -265,7 +266,7 @@ export function EternalRolloutExperience() {
   const accents = useRef<Uint8Array | null>(null);
   const nextEra = eras[Math.min(eraIndex + 1, eras.length - 1)];
   const isInsert = ['pin', 'refresh', 'draft', 'withdraw', 'reply', 'lastReview'].includes(shot.action);
-  const showsStation = isInsert || shot.action === 'teammate' || shot.action === 'lastName';
+  const showsStation = isInsert || shot.action === 'teammate';
   const showsFolder = shot.view === 'archive' || shot.action === 'remember';
   const showsPhone = shot.action === 'ignore';
   const isActivation = shot.action === 'activate';
@@ -298,6 +299,12 @@ export function EternalRolloutExperience() {
   const returnOpacity = returnProgress * returnProgress * (3 - 2 * returnProgress);
   const frameIndex = Math.floor(time * 50);
   const pulse = (accents.current?.[frameIndex] ?? 0) / 255;
+  const archiveProgress = clamp((time - lyrics[11].start) / (lyrics[14].start - lyrics[11].start));
+  const archiveFocus = highlightClock >= lyrics[13].words[1] ? 'of2'
+    : highlightClock >= lyrics[12].words[0] ? 'html5' : undefined;
+  const blueRise = clamp((time - lyrics[32].words[4]) / 0.96);
+  const finalBreath = clamp((bedroomCut - time) / (bedroomCut - lyrics[33].words[1]));
+  const bedroomLight = blueRise * finalBreath;
   const serviceLight = 1 - .66 * Math.max(0, 1 - Math.abs(time - lyrics[19].words[7]) / .27);
   const mouthFrame = isEmpty ? 0 : (visemes?.[frameIndex] ?? 0);
   const mouthShape = mouthShapes[mouthFrame >> 5] ?? 'closed';
@@ -411,10 +418,14 @@ export function EternalRolloutExperience() {
           '--time': time,
           '--pulse': pulse,
           '--shot-progress': shotProgress,
-          '--bedroom-progress': clamp((time - lyrics[31].start) / (lyrics[33].start - lyrics[31].start)),
+          '--bedroom-progress': clamp((time - lyrics[31].start) / (bedroomCut - lyrics[31].start)),
+          '--bedroom-blue': bedroomLight,
+          '--bedroom-breath': finalBreath,
+          '--empty-progress': clamp((time - bedroomCut) / (duration - bedroomCut)),
           '--corridor-progress': corridorProgress,
           '--cold': coldProgress,
           '--week-turn': weekTurn,
+          '--archive-progress': archiveProgress,
         } as CSSProperties}>
           {!isArrival && <div className={styles.world} aria-hidden="true">
             {plates.map(plate => <div key={plate} className={styles.plate} data-plate={plate} style={{ backgroundImage: `url('${art}/${plate}.webp')` }} />)}
@@ -428,16 +439,19 @@ export function EternalRolloutExperience() {
             {(shot.action === 'route' || shot.action === 'stride') && <FloorTraffic progress={corridorProgress} time={time} />}
             <div className={styles.floorShadow} />
             <div className={styles.inkTide}><i/><i/><i/></div>
-            {isEmpty && <div className={styles.emptyPlace}>
+            {isEmpty && <div className={styles.backlight} />}
+            <div className={styles.emptyPlace} hidden={!isEmpty}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className={styles.seat} alt="" src={`${art}/chair.webp`} draggable={false} />
+              <img className={styles.seat} alt="" src={`${art}/chair.webp`} draggable={false} decoding="sync" />
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className={styles.coat} alt="" src={`${art}/coat.webp`} draggable={false} />
-            </div>}
+              <img className={styles.coat} alt="" src={`${art}/coat.webp`} draggable={false} decoding="sync" />
+              <span className={styles.coatName}>Frontie</span>
+            </div>
             <div className={styles.ribbon} />
             {(shot.action === 'teammate' || shot.action === 'incoming') && <Puppet era="teammate" />}
             {shot.action === 'readReply' && <div className={styles.replyLight} />}
-            {shot.view === 'bedroom' && <BedPuppet mouth={mouth} shape={mouthShape} />}
+            <BedPuppet mouth={mouth} shape={mouthShape} visible={shot.view === 'bedroom'} />
+            {shot.view === 'bedroom' && <div className={styles.bedroomScreenLight} />}
             {!isEmpty && !isInsert && !isActivation && shot.view !== 'bedroom' && shot.view !== 'calendar' &&
               <Puppet key={era} era={era} mouth={mouth} shape={mouthShape} />}
             {shot.action === 'lastGlance' && <div className={styles.counterForeground}
@@ -457,7 +471,7 @@ export function EternalRolloutExperience() {
           <div className={styles.stationBoard} aria-hidden="true"><span>FLIGHTS / MFE</span><strong>A/B TEST</strong><em>IN PROGRESS</em></div>
           {shot.view === 'calendar' && <Calendar era={era} nextEra={nextEra} />}
           {(shot.view === 'archive' || showsPhone) && <div className={styles.insertBacking} data-kind={showsPhone ? 'call' : 'file'} aria-hidden="true"><i/></div>}
-          {showsFolder && <div className={styles.archive} aria-hidden="true">
+          {showsFolder && <div className={styles.archive} data-focus={shot.view === 'archive' ? archiveFocus : undefined} aria-hidden="true">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className={styles.folder} alt="" src={`${art}/folder.webp`} draggable={false} />
             <b>frontend-html5</b><b>OF2</b>
@@ -484,7 +498,6 @@ export function EternalRolloutExperience() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img alt="" src={`${art}/phone.webp`} draggable={false} /><i/>
           </div>}
-          <div className={styles.flashbackCut} key={`cut-${shotIndex}`} aria-hidden="true" />
           <div className={styles.vignette} aria-hidden="true" />
           {corridorCut != null &&
             <div className={styles.corridorPillar} aria-hidden="true"

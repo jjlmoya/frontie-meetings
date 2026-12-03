@@ -13,3 +13,5 @@ Se usó ImageGen para las poses de Frontie, con la imagen de la playa como refer
 Las historias de HighlightedCard aportan sus estados de advertencia, éxito e información. También se capturan los estados de Tabs, FieldLabel, Badge, Chip, Button, MessageBox, Switch, HistogramSlider y Accordion. Los rótulos especializados se aplican al texto del ejemplar durante la captura. `build-glyphs.mjs` genera los iconos raster a partir del mismo checkout de Prisma.
 
 Para reproducir la envolvente de la voz usada en esta versión, separe el máster con HTDemucs y pase el WAV alineado a `build-beats.py --vocals /ruta/vocals.wav`. La única fuente de reproducción sigue siendo el máster descargado.
+
+Con el mismo WAV de voz aislada se puede ejecutar `python3 scripts/assets/prisma/build-voice.py /ruta/vocals.wav` para regenerar `voice.bin`. La apertura de la boca interpola esa envolvente a 100 Hz. En `prismaLyrics.json`, `spokenEnd` marca el final medido de la voz de cada frase y `end` conserva el límite de lectura del subtítulo.

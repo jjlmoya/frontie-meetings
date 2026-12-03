@@ -20,6 +20,11 @@ SHAPES = {
     TONGUE: frozenset('TH DH L T D N'.split()),
 }
 BY_PHONE = {phone: shape for shape, phones in SHAPES.items() for phone in phones}
+# The ending shape of a diphthong belongs to the last part of the same voiced note.
+GLIDES = {
+    'AY': (OPEN, WIDE), 'AW': (OPEN, ROUND), 'OW': (NEUTRAL, ROUND),
+    'EY': (OPEN, WIDE), 'OY': (ROUND, WIDE),
+}
 TECH_WORDS = {
     'ab': ['EY1', 'B', 'IY1'],
     'frontendhtml5': ['F', 'R', 'AH1', 'N', 'T', 'EH0', 'N', 'D', 'EY1', 'CH', 'T', 'IY1', 'EH1', 'M', 'EH1', 'L', 'F', 'AY1', 'V'],
@@ -61,6 +66,30 @@ def schedule(phones, start, end):
     return starts
 
 
+def fit_labials(phones, starts, end, envelope):
+    # Shift an internal lip closure only if the isolated lead has a clear nearby dip.
+    boundaries = [*starts, end]
+    for index, phone in enumerate(phones[1:-1], start=1):
+        if BY_PHONE.get(phone) != CLOSED:
+            continue
+        first, last = boundaries[index:index + 2]
+        frames = range(round(first * RATE), max(round(first * RATE) + 1, round(last * RATE)))
+        baseline = sum(envelope[frame] for frame in frames) / len(frames)
+        candidates = [
+            (sum(envelope[frame + shift] for frame in frames) / len(frames) + 8 * abs(shift), shift)
+            for shift in (-3, -2, -1, 0, 1, 2, 3)
+            if first + shift / RATE >= boundaries[index - 1] + .025
+            and last + shift / RATE <= boundaries[index + 2] - .025
+            and 0 <= frames.start + shift and frames.stop + shift <= len(envelope)
+        ]
+        if candidates:
+            score, shift = min(candidates, key=lambda item: (item[0], abs(item[1])))
+            if baseline - score > 10:
+                boundaries[index] += shift / RATE
+                boundaries[index + 1] += shift / RATE
+    return boundaries
+
+
 def build(phrases, envelope):
     output = bytearray(len(envelope))
     pronunciation = cmudict.dict()
@@ -70,14 +99,18 @@ def build(phrases, envelope):
             phones = phones_for(word, pronunciation)
             if end <= start:
                 continue
-            phone_starts = schedule(phones, start, end)
+            phone_starts = fit_labials(phones, schedule(phones, start, end), end, envelope)
             for i in range(round(start * RATE), min(len(output), round(end * RATE))):
                 frame = i / RATE
                 level = envelope[i]
                 if level < 25:
                     continue
-                phone = phones[max(0, bisect.bisect_right(phone_starts, frame) - 1)].rstrip('012')
+                phone_index = max(0, min(len(phones) - 1, bisect.bisect_right(phone_starts, frame) - 1))
+                phone = phones[phone_index].rstrip('012')
                 shape = BY_PHONE.get(phone, NEUTRAL)
+                if phone in GLIDES and phone_starts[phone_index + 1] - phone_starts[phone_index] >= .14:
+                    glide_start = phone_starts[phone_index] + .73 * (phone_starts[phone_index + 1] - phone_starts[phone_index])
+                    shape = GLIDES[phone][int(frame >= glide_start)]
                 if shape == CLOSED:
                     continue
                 # De-emphasize single-frame peaks while preserving the gate and consonant timing.
