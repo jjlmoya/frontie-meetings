@@ -25,6 +25,7 @@ const titleFontById: Record<string, string> = {
 };
 
 const coverById: Record<string, string> = {
+  duel: '/assets/covers-art/duel-banner.webp',
   prisma: '/assets/covers-art/prisma-home-banner.webp',
   jazz: '/assets/jazz/layers/jazz-banner.webp',
   anime: '/assets/covers-art/anime-kamehameha.webp',
@@ -56,7 +57,7 @@ export function SongSelector() {
       <section className={styles.grid} aria-label="Songs">
         {MEETINGS_CONFIG.map((song, index) => (
           <Link
-            className={`${styles.card} ${song.id === 'prisma' ? styles.prismaCard : ''} ${song.id === 'rollout' ? styles.rolloutCard : ''} ${song.id === 'wannabe' ? styles.wannabeCard : ''} ${song.id === 'jazz' ? styles.jazzCard : ''} ${song.id === 'winter' ? styles.winterCard : ''} ${song.id === 'anime' ? styles.animeCard : ''} ${song.id === 'funk' ? styles.funkCard : ''}`}
+            className={`${styles.card} ${song.id === 'prisma' ? styles.prismaCard : ''} ${song.id === 'rollout' ? styles.rolloutCard : ''} ${song.id === 'wannabe' ? styles.wannabeCard : ''} ${song.id === 'jazz' ? styles.jazzCard : ''} ${song.id === 'winter' ? styles.winterCard : ''} ${song.id === 'anime' ? styles.animeCard : ''} ${song.id === 'funk' ? styles.funkCard : ''} ${song.id === 'duel' ? styles.duelCard : ''}`}
             href={`/?config=${encodeURIComponent(song.id)}`}
             key={song.id}
             style={{
@@ -77,7 +78,11 @@ export function SongSelector() {
               {song.id !== 'winter' && (
                 <>
                   <span className={styles.artShade} />
-                  <span className={styles.songName} lang={song.id === 'anime' ? 'ja' : undefined}>{song.name.trim()}</span>
+                  <span className={styles.songName} lang={song.id === 'anime' ? 'ja' : undefined}>
+                    {song.id === 'duel' ? song.name.trim().split(' ').map((word, wordIndex) => (
+                      <span key={word} data-side={wordIndex < 3 ? 'light' : 'dark'}>{word}{' '}</span>
+                    )) : song.name.trim()}
+                  </span>
                 </>
               )}
             </div>

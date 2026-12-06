@@ -1,8 +1,23 @@
 import type { MeetingConfig } from '@/types';
 import { PRISMA_AUDIO, PRISMA_TITLE } from '@/data/prisma';
 import { ANIME_AUDIO, ANIME_TITLE } from '@/data/animeOpening';
+import { DUEL_AUDIO, DUEL_TITLE } from '@/data/duel';
 
 export const MEETINGS_CONFIG: readonly MeetingConfig[] = [
+  {
+    id: 'duel',
+    name: DUEL_TITLE,
+    type: 'creative',
+    schedule: [],
+    assets: { audio: DUEL_AUDIO },
+    style: {
+      fontFamily: 'Georgia, serif',
+      fallbackFont: 'Georgia, serif',
+      primaryColor: '#f4d18c',
+      backgroundColor: '#170b29',
+      textAnimation: 'funky-chaos',
+    },
+  },
   {
     id: 'prisma',
     name: PRISMA_TITLE,
