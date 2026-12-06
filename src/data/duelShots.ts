@@ -28,9 +28,9 @@ export const duelShots = plates.flatMap((act, scene) => act.map((plate, phrase) 
 export type DuelShot = (typeof duelShots)[number];
 export const duelCoda = [
   { start: 113.76, shot: { ...duelShots[30], plate: 'vault', light: false, zoom: 109, x: 56, y: 66 }, light: 1, dark: 2 },
-  { start: 117.72, shot: { ...duelShots[10], plate: 'junction', light: true, zoom: 106, x: 51, y: 73 }, light: 5, dark: 5 },
-  { start: 122.56, shot: { ...duelShots[28], plate: 'vault', light: false, zoom: 114, x: 46, y: 57 }, light: 5, dark: 5 },
-  { start: 127.88, shot: { ...duelShots[0], light: true, zoom: 102, lean: 0 }, light: 1, dark: 0 },
+  { start: 116.00, shot: { ...duelShots[10], plate: 'junction', light: true, zoom: 106, x: 51, y: 73 }, light: 1, dark: 1 },
+  { start: 122.56, shot: { ...duelShots[28], plate: 'vault', light: false, zoom: 114, x: 46, y: 57 }, light: 1, dark: 1 },
+  { start: 127.88, shot: { ...duelShots[0], light: true, zoom: 102, lean: 0 }, light: 1, dark: 1 },
 ] satisfies { start: number; shot: DuelShot; light: number; dark: number }[];
 export const duelPlates = [...new Set([...duelShots, ...duelCoda.map(frame => frame.shot)].map(shot => shot.plate))];
 

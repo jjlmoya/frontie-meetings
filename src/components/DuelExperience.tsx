@@ -73,6 +73,7 @@ export function DuelExperience() {
     let lastSinger = 0;
     let previousTime = 0;
     let territory = 50;
+    let dance = 0;
     player.volume = 0.8;
     void player.play().catch(() => undefined);
 
@@ -112,6 +113,7 @@ export function DuelExperience() {
         surface.dataset.shot = String(shotIndex);
         surface.dataset.plate = shot.plate;
         surface.dataset.coda = String(coda >= 0);
+        surface.dataset.ending = String(coda >= 1);
       }
       const scene = Math.max(0, Math.floor(i / 4));
       const lit = scene % 2;
@@ -133,6 +135,7 @@ export function DuelExperience() {
       const elapsed = t - cues[scene * 4].start;
       const beatIndex = Math.floor(t * 25);
       const accent = Math.max(...beats.slice(Math.max(0, beatIndex - 2), beatIndex + 1), 0) / 255;
+      dance += (accent - dance) * (accent > dance ? .32 : .10);
       const vocalStrike = Math.exp(-Math.max(0, t - (cue?.words[word] ?? t - 2)) * 11);
       const hit = reduced.matches ? 0 : Math.max(accent, vocalStrike * 0.5);
       const level = (vocalLevels[Math.floor((t + 0.035) * 50)] ?? 0) / 255;
@@ -165,7 +168,7 @@ export function DuelExperience() {
       const handoff = reduced.matches ? 0 : Math.exp(-Math.max(0, elapsed) * 4.5);
       surface.style.setProperty('--handoff', String(handoff));
       focus += ((coda < 0 ? lit : .5) - focus) * 0.13;
-      const [left, right] = coda < 0 ? sceneLayouts[scene] : coda === 3 ? [27, 74] : [32, 68];
+      const [left, right] = coda < 0 ? sceneLayouts[scene] : coda >= 1 ? [43, 57] : [32, 68];
       const response = reduced.matches || coda >= 0 ? 0 : progress * 3.4 * (lit ? 1 : -1) + shot.lean * .48;
       leftPosition += (left + response - leftPosition) * 0.055;
       rightPosition += (right + response - rightPosition) * 0.055;
@@ -173,10 +176,15 @@ export function DuelExperience() {
       surface.style.setProperty('--light-x', `${leftPosition}%`);
       surface.style.setProperty('--dark-x', `${rightPosition}%`);
       surface.style.setProperty('--strike', String(hit));
+      surface.style.setProperty('--dance', String(dance));
       surface.style.setProperty('--prism', `${Math.max(4, Math.min(96, territory + Math.sin(shotLife * .75) * 11))}%`);
-      const join = coda < 0 ? 0 : Math.min(1, (t - duelCoda[0].start) / 5.2);
+      const join = coda < 0 ? 0 : Math.min(.13, (t - duelCoda[0].start) / 5.2);
       surface.style.setProperty('--coda-join', String(join));
       surface.style.setProperty('--coda-wash', `${coda < 0 ? 60 : 81 - 58 * ((t - shotStart) % 2.64) / 2.64}%`);
+      const fadeIn = Math.max(0, 1 - Math.min(1, t / .95));
+      const fadeOut = Number.isFinite(player.duration) ? Math.max(0, Math.min(1, (t - (player.duration - 2.2)) / 1.2)) : 0;
+      const loopFade = Math.max(fadeIn, fadeOut);
+      surface.style.setProperty('--loop-fade', String(loopFade));
       animation = requestAnimationFrame(draw);
     };
     animation = requestAnimationFrame(draw);
@@ -208,6 +216,7 @@ export function DuelExperience() {
           <div className={`${styles.actor} ${styles.light}`}><i /><div className={styles.performer}><canvas ref={lightCanvas} width={440} height={660} /></div></div>
           <div className={`${styles.actor} ${styles.dark}`}><i /><div className={styles.performer}><canvas ref={darkCanvas} width={440} height={660} /></div></div>
         </div>
+        <div className={styles.endingDuo} aria-hidden="true" />
         <div className={styles.vignette} />
         <div className={styles.inscription}>
           <div className={styles.motif} key={scene.motif}>{scene.motif}</div>
@@ -232,6 +241,7 @@ export function DuelExperience() {
             setVolume(next);
           }} />
         </div>
+        <div className={styles.loopFade} aria-hidden="true" />
       </div>
       <audio ref={audio} src={DUEL_AUDIO} loop preload="auto" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
         onLoadedMetadata={event => setDuration(event.currentTarget.duration)} />

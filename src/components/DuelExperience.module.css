@@ -177,3 +177,21 @@
 .stage[data-coda="true"] .refraction{
   mask-image:radial-gradient(ellipse at 50% var(--coda-wash,70%),#000,transparent 71%);
 }
+.endingDuo{
+  position:absolute;z-index:4;left:50%;bottom:10.5%;width:28%;height:62%;
+  background:url('/assets/duel/ending-duo.webp') center bottom/contain no-repeat;
+  opacity:0;pointer-events:none;transform:translateX(-50%) translateY(3%) scale(.94);
+  transform-origin:50% 92%;
+  filter:drop-shadow(0 0 .72cqw #100817);
+  transition:opacity .3s ease,transform .52s cubic-bezier(.2,.72,.24,1);
+}
+.stage[data-ending="true"] .actors{display:none}
+.stage[data-ending="true"] .endingDuo{
+  opacity:1;
+  transform:translateX(-50%) translateY(calc(var(--dance,0) * -.55cqw)) rotate(calc((var(--dance,0) - .42) * 2.4deg));
+}
+.loopFade{position:absolute;inset:0;z-index:20;pointer-events:none;background:#07050b;opacity:var(--loop-fade,0)}
+@media (prefers-reduced-motion: reduce){
+  .stage[data-ending="true"] .actors,.stage[data-ending="true"] .endingDuo{transition:none}
+  .stage[data-ending="true"] .endingDuo{transform:translateX(-50%)}
+}
