@@ -15,8 +15,18 @@ export const plates = {
 
 type Plate = keyof typeof plates;
 type Blocking = 'solo' | 'face' | 'reverse' | 'trial' | 'cast' | 'press' | 'chase' | 'glass' | 'direct' | 'plunge';
-type Action = 'trace' | 'reveal' | 'summon' | 'shove' | 'rerun' | 'flood' | 'tear' | 'alarm' | 'flag' | 'squash' | 'verdict' | 'escape' | 'trapdoor' | 'fall';
+type Action = 'trace' | 'reveal' | 'summon' | 'shove' | 'rerun' | 'flood' | 'tear' | 'alarm' | 'flag' | 'squash' | 'verdict' | 'escape' | 'trapdoor' | 'fall' | 'sentence';
 type Cut = [at: number, plate: Plate, blocking: Blocking, action?: Action];
+
+// Transient peaks measured on the full M4A. The rupture and the drop
+// happen on separate accents before the cut into the shaft.
+export const collapse = {
+  crack: 92.114,
+  drop: 92.544,
+  shaft: 93.384,
+  return: 96.354,
+  finalSummon: 99.314,
+};
 
 const cutOn = (line: number) => lyricData.lines[line].start;
 export const edit: Cut[] = [
@@ -47,11 +57,11 @@ export const edit: Cut[] = [
   [cutOn(22), 'vault', 'chase', 'summon'],
   [cutOn(23), 'stage', 'trial', 'reveal'],
   [lyricData.lines[23].end + .06, 'diff', 'chase', 'escape'],
-  [92.16, 'rupture', 'plunge', 'trapdoor'],
-  [93.41, 'void', 'plunge', 'fall'],
-  [96.35, 'mirror', 'reverse', 'reveal'],
-  [99.15, 'stage', 'cast', 'summon'],
-  [cutOn(24), 'stage', 'chase', 'shove'],
+  [collapse.crack, 'rupture', 'plunge', 'trapdoor'],
+  [collapse.shaft, 'void', 'plunge', 'fall'],
+  [collapse.return, 'mirror', 'reverse', 'reveal'],
+  [collapse.finalSummon, 'stage', 'cast', 'summon'],
+  [cutOn(24), 'stage', 'trial', 'sentence'],
   [cutOn(25), 'mirror', 'reverse', 'reveal'],
   [cutOn(26), 'stage', 'trial'],
   [cutOn(27), 'mirror', 'glass', 'verdict'],

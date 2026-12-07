@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import lyricData from '../../public/assets/accusing-finger/lyrics.json';
 import vocalCues from '../../public/assets/accusing-finger/vocal-cues.json';
-import { art, clamp, ease, edit, plates, ramp } from './accusingFingerCut';
+import { art, clamp, collapse, ease, edit, plates, ramp } from './accusingFingerCut';
 import styles from './AccusingFingerExperience.module.css';
 import { barrageAt } from './commitBarrages';
 
@@ -14,6 +14,9 @@ const cast = {
   spell: 'frontie-conjure.webp',
   spellClosed: 'frontie-spell-closed.webp',
   thrower: 'frontie-throw.webp',
+  ledge: 'frontie-ledge.webp',
+  verdict: 'frontie-verdict.webp',
+  verdictClosed: 'frontie-verdict-closed.webp',
   throwerOpen: 'frontie-throw-open.webp',
   lunge: 'frontie-lunge.webp',
   closed: 'frontie-lunge-closed.webp',
@@ -50,11 +53,14 @@ const charges: Record<number, readonly number[]> = {
 // Precompute the hysteresis against the lead vocal clock so seeking to any
 // frame gives the same mouth cel as continuous playback.
 const vocal = vocalCues.tracks.vocal;
+let open = false;
 const articulation = vocal.map((amplitude, index) => {
-  const peak = Math.max(amplitude, (vocal[index - 1] ?? 0) * .85, (vocal[index - 2] ?? 0) * .64);
-  return peak >= .15 ? 2 : peak >= .075 ? 1 : 0;
+  const peak = Math.max(amplitude, (vocal[index - 1] ?? 0) * .82, (vocal[index - 2] ?? 0) * .52);
+  open = peak >= (open ? .075 : .135);
+  return open;
 });
 const mouthCels: Record<string, { file: string; mask: string; inverted?: boolean }> = {
+  [cast.verdict]: { file: cast.verdictClosed, mask: 'ellipse(2.65% 1.4% at 50.7% 30.75%)', inverted: true },
   [cast.thrower]: { file: cast.throwerOpen, mask: 'ellipse(2.35% 1.65% at 40.55% 32.4%)' },
   [cast.lunge]: { file: cast.closed, mask: 'ellipse(3.3% 2.45% at 62.15% 32.5%)', inverted: true },
   [cast.point]: { file: cast.pointOpen, mask: 'ellipse(2.45% 1.55% at 51.1% 29.5%)' },
@@ -130,7 +136,7 @@ export function AccusingFingerExperience() {
   const firstShove = at < 24;
   const contact = firstShove && action === 'shove' ? lyricData.lines[5].words[3].start - at
     : at >= 102 && action === 'shove' ? lyricData.lines[24].words[3].start - at : 1.5;
-  const showHand = action === 'summon' || action === 'shove';
+  const showHand = action === 'summon' || action === 'shove' || action === 'sentence';
   const push = action === 'shove' && elapsed >= contact;
   const launch = push && motion ? ease((elapsed - contact) / .86) : 0;
   const travel = motion ? ramp(elapsed, contact - .6, contact) ** 1.7 : 1;
@@ -150,8 +156,8 @@ export function AccusingFingerExperience() {
   const conjure = motion ? ease((elapsed - .18) / 1.05) : 1;
   const reveal = action === 'reveal' && motion ? ease(elapsed / .85) : 1;
   const barrage = barrageAt(actingLine, time, motion);
-  const frontie = barrage ? cast.thrower : action === 'summon' || blocking === 'cast' ? cast.spell
-    : blocking === 'face' || blocking === 'press' || blocking === 'glass' ? cast.lunge : cast.point;
+  const frontie = barrage ? cast.thrower : blocking === 'glass' ? cast.verdict : action === 'summon' || blocking === 'cast' ? cast.spell
+    : blocking === 'face' || blocking === 'press' ? cast.lunge : cast.point;
   const hiddenHuman = blocking === 'face' || blocking === 'solo';
   const blackout = motion ? ramp(time, 118.85, duration - .12) * .99 : 0;
   const opener = motion && started.current ? 1 - ramp(time, 0, .32) : 0;
@@ -161,21 +167,27 @@ export function AccusingFingerExperience() {
   const paper = action === 'flood' || action === 'tear' || action === 'squash';
   const vocalFrame = Math.floor(time * vocalCues.sampleRateHz);
   const voice = line ? vocal[vocalFrame] ?? 0 : 0;
-  const level = line && motion ? articulation[vocalFrame] ?? 0 : 0;
+  const mouthOpen = Boolean(line && motion && articulation[vocalFrame]);
   const mouth = mouthCels[frontie];
-  const mouthOpacity = mouth?.inverted ? [1, .68, 0][level] : [0, .6, 1][level];
+  const showMouthCel = mouth?.inverted ? !mouthOpen : mouthOpen;
   const escape = action === 'escape' && motion ? ramp(time, at, edit[cut + 1][0]) : .55;
   const stride = motion ? Math.floor(elapsed / .135) % 2 : 0;
-  const drop = motion ? ramp(elapsed, .16, 1.23) ** 2 : .58;
+  const drop = motion ? ramp(time, collapse.drop, collapse.shaft - .015) ** 2 : .58;
+  const opening = motion ? ease(ramp(time, collapse.crack, collapse.drop)) : 1;
+  const slip = motion ? ramp(time, collapse.crack, collapse.drop) : 1;
+  const hang = Math.sin(slip * Math.PI * .83);
+  const seam = [[31, 72], [44, 58], [59, 52], [79, 45], [96, 62], [104, 100], [52, 104]];
+  const aperture = seam.map(([x, y]) => `${66 + (x - 66) * opening}% ${64 + (y - 64) * opening}%`).join(',');
+  const bearing = ease(ramp(elapsed, .28, 1.5));
   const descent = motion ? ramp(elapsed, 0, 2.85) : .6;
   const runnerStyle = {
-    left: `${8 + escape * 56}%`,
+    left: `${8 + escape * 49}%`,
     transform: `translateY(${motion ? -Math.abs(Math.sin(elapsed / .135 * Math.PI)) * 6 : 0}%) rotate(${stride ? 2 : -1}deg)`,
   };
   let developer: string = cast.sitting;
   if (blocking === 'glass') developer = cast.back;
   else if (action === 'escape') developer = stride ? cast.stride : cast.flight;
-  else if (actingLine < 0 && plate === 'mirror') developer = cast.defeated;
+  else if (time >= collapse.return) developer = cast.defeated;
   else if (barrage?.contact) developer = cast.hit;
   else if (barrage || (actingLine >= 11 && actingLine <= 13)) developer = cast.caught;
   else if (actingLine >= 2 && actingLine <= 4) developer = cast.smug;
@@ -203,11 +215,15 @@ export function AccusingFingerExperience() {
           }}>
             <Graphic file={plates[plate]} className={styles.directCel} />
             <Graphic file={cast.directClosed} className={styles.directCel} style={{
-              opacity: [1, .6, 0][level],
+              opacity: mouthOpen ? 0 : 1,
               clipPath: 'ellipse(1.7% 3.2% at 49.2% 52.15%)',
             }} />
           </div>
         ) : <Graphic file={plates[plate]} className={styles.plate} />}
+        {action === 'trapdoor' && opening < 1 && <Graphic file={plates.diff}
+          className={`${styles.plate} ${styles.previous}`}
+          style={{ clipPath: `polygon(evenodd, 0 0,100% 0,100% 100%,0 100%,0 0,${aperture},${aperture.split(',')[0]},0 0)`,
+            opacity: 1 - ramp(opening, .84, 1) }} />}
         {wipe < 1 && previous && <Graphic file={plates[previous]} className={`${styles.plate} ${styles.previous}`}
           style={{ clipPath: `polygon(${wipe * 115 - 15}% 0,100% 0,100% 100%,${wipe * 115}% 100%)` }} />}
 
@@ -240,32 +256,36 @@ export function AccusingFingerExperience() {
 
         {!hiddenHuman && !direct && !plunge && <Graphic file={developer}
           className={`${styles.developer} ${action === 'escape' ? styles.runner : ''}`} style={action === 'escape' ? runnerStyle : {
-            transform: `translate(${launch * 165 - brace * 3 + recoil * 5 + shock * 8}%, ${-Math.sin(launch * Math.PI) * 28 + brace * 2 + recoil * 3 - shock * 2.8}%) rotate(${launch * 32 - brace * 3 + recoil * 4 + shock * 9}deg)`,
+            transform: `translate(${launch * 165 - brace * 3 + recoil * 5 + shock * 8 - (action === 'sentence' ? 8 * bearing : 0)}%, ${-Math.sin(launch * Math.PI) * 28 + brace * 2 + recoil * 3 - shock * 2.8 + (action === 'sentence' ? 6 * bearing : 0)}%) rotate(${launch * 32 - brace * 3 + recoil * 4 + shock * 9 - (action === 'sentence' ? 5 * bearing : 0)}deg)`,
             opacity: 1 - ramp(launch, .85, 1),
           }} />}
         {blocking === 'glass' && <Graphic file={cast.reflection} className={styles.reflection} style={{
           opacity: motion ? .18 + .6 * ease((time - lyricData.lines[27].words[4].start) / .58) : .78,
         }} />}
-        {showHand && <Graphic file={cast.finger} className={styles.hand} style={{
-          left: action === 'summon' ? `${-51 + 72 * conjure}%` : `${-49 + 68.5 * travel + 30 * depart}%`,
-          opacity: action === 'summon' ? conjure : 1 - ramp(depart, .72, 1),
-          top: action === 'summon' ? `${49 - conjure * 21}%` : undefined,
-          transform: `rotate(${action === 'summon' ? -13 * conjure : -depart * 7}deg)`,
+        {showHand && <Graphic file={cast.finger} className={`${styles.hand} ${action === 'sentence' ? styles.sentencingHand : ''}`} style={{
+          left: action === 'sentence' ? `${-62 + 79 * bearing}%`
+            : action === 'summon' ? `${-51 + 72 * conjure}%` : `${-49 + 68.5 * travel + 30 * depart}%`,
+          opacity: action === 'sentence' ? bearing : action === 'summon' ? conjure : 1 - ramp(depart, .72, 1),
+          top: action === 'sentence' ? `${46 - 12 * bearing}%` : action === 'summon' ? `${49 - conjure * 21}%` : undefined,
+          transform: `rotate(${action === 'sentence' ? -2 : action === 'summon' ? -13 * conjure : -depart * 7}deg)`,
         }} />}
         {blocking !== 'reverse' && !direct && !plunge && <div className={styles.frontie} style={{
           transform: motion ? `translateX(${barrage ? -barrage.windup * 2.9 : pointing ? accent * 3 : 0}%) rotate(${action === 'summon' ? -2 + conjure * 3 : barrage ? -barrage.windup * 5 + shock * 2 : accent * 2.4 - voice * .65}deg)` : undefined,
         }}>
           <Graphic file={frontie} className={styles.sprite} />
           {mouth && <Graphic file={mouth.file} className={styles.mouthPlate}
-            style={{ opacity: mouthOpacity, clipPath: mouth.mask }} />}
+            style={{ opacity: showMouthCel ? 1 : 0, clipPath: mouth.mask }} />}
         </div>}
+        {action === 'trapdoor' && <Graphic file={cast.ledge} className={styles.ledgeFrontie} style={{
+          transform: motion ? `rotate(${ease(drop) * 2.6}deg)` : undefined,
+        }} />}
         {plunge && (
           <div className={action === 'trapdoor' ? styles.rimDrop : styles.shaftDrop}>
             <Graphic file={cast.falling} className={styles.fallingDeveloper} style={{
-              left: action === 'trapdoor' ? `${66.5 + drop * 3.8}%` : `${53 + Math.sin(descent * Math.PI * 1.2) * 7}%`,
-              top: action === 'trapdoor' ? `${59 + drop * 38}%` : `${29 + descent * 56}%`,
+              left: action === 'trapdoor' ? `${64 + slip * 2.5 + drop * 3.8}%` : `${53 + Math.sin(descent * Math.PI * 1.2) * 7}%`,
+              top: action === 'trapdoor' ? `${66 - hang * 9 + drop * 33}%` : `${29 + descent * 56}%`,
               transform: action === 'trapdoor'
-                ? `translate(-50%, -64%) rotate(${-6 + drop * 49}deg) scale(${1 - drop * .68})`
+                ? `translate(-50%, -64%) rotate(${-11 + slip * 8 + drop * 48}deg) scale(${1 - drop * .68})`
                 : `translate(-50%, -50%) rotate(${-13 + descent * 390}deg) scale(${1.12 * (1 - descent) ** 2 + .075})`,
               opacity: action === 'trapdoor' ? 1 - ramp(drop, .75, 1) : 1 - ramp(descent, .81, .97),
             }} />
@@ -289,7 +309,7 @@ export function AccusingFingerExperience() {
             opacity: sheet.opacity,
           }} />
         ))}
-        {showHand && <div className={styles.inkStrike} style={{
+        {showHand && action !== 'sentence' && <div className={styles.inkStrike} style={{
           opacity: motion ? action === 'summon' ? Math.sin(conjure * Math.PI) * .65
             : Math.max(0, 1 - Math.abs(elapsed - contact) / .12) * .8 : 0,
         }} />}
