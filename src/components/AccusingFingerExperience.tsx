@@ -36,6 +36,7 @@ const cast = {
   back: 'developer-back.webp',
   reflection: 'developer-reflection.webp',
   choir: 'human-choir.webp',
+  choirClosed: 'human-choir-closed.webp',
   finger: 'accusing-finger.webp',
   curtain: 'burning-curtain.webp',
   diff: 'flying-diff.webp',
@@ -92,6 +93,36 @@ const directMouth: Mouth = {
 
 // Closed, teeth/lip, narrow, stretched, round, open.
 const mouthShape = [[0, 0], [.88, .29], [.79, .52], [1.12, .58], [.69, .91], [1, 1]] as const;
+
+// The five singers share one canvas, so the clipped cels retain their exact
+// positions while each singer sways independently from their feet.
+const choirCels = [
+  { clip: 'inset(0 71.4% 0 0)', mouth: 'ellipse(1.05% 1.15% at 23.3% 17%)', origin: '23.3% 17%', foot: '19% 96%' },
+  { clip: 'inset(0 58.2% 0 28.6%)', mouth: 'ellipse(1.05% 1.15% at 37.8% 21.5%)', origin: '37.8% 21.5%', foot: '36% 96%' },
+  { clip: 'inset(0 43.5% 0 41.8%)', mouth: 'ellipse(1.1% 1.2% at 51.3% 12.9%)', origin: '51.3% 12.9%', foot: '50% 96%' },
+  { clip: 'inset(0 28.6% 0 56.5%)', mouth: 'ellipse(1.1% 1.2% at 64.9% 19.9%)', origin: '64.9% 19.9%', foot: '65% 96%' },
+  { clip: 'inset(0 0 0 71.4%)', mouth: 'ellipse(1.05% 1.15% at 78.6% 16.7%)', origin: '78.6% 16.7%', foot: '80% 96%' },
+] as const;
+
+function Choir({ time, cell, motion }: { time: number; cell: number; motion: boolean }) {
+  return <div className={styles.choir}>
+    {choirCels.map((singer, index) => {
+      const sway = motion ? Math.sin(time * 3.2 + index * .85) * 1.35 : 0;
+      const breath = motion ? Math.sin(time * 6.4 + index * .45) * .32 : 0;
+      const shape = mouthShape[cell] ?? mouthShape[0];
+      return <div key={singer.foot} className={styles.choirSinger} style={{
+        clipPath: singer.clip, transformOrigin: singer.foot,
+        transform: `rotate(${sway}deg) translateY(${breath}%)`,
+      }}>
+        <Graphic file={cast.choirClosed} className={styles.choirCel} />
+        {motion && cell > 0 && <Graphic file={cast.choir} className={styles.choirCel} style={{
+          clipPath: singer.mouth, transformOrigin: singer.origin,
+          transform: `scale(${shape[0]}, ${shape[1]})`,
+        }} />}
+      </div>;
+    })}
+  </div>;
+}
 
 function clock(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
@@ -182,7 +213,6 @@ export function AccusingFingerExperience() {
   const travel = motion ? ramp(elapsed, contact - .6, contact) ** 1.7 : 1;
   const chased = blocking === 'chase' && motion && action === 'shove';
   const brace = chased ? Math.sin(Math.PI * ramp(elapsed, contact - .65, contact)) : 0;
-  const drift = blocking === 'trial' && motion ? Math.sin(elapsed * 1.4) * .55 : 0;
   const accusation = action === 'tear' ? 2.67 : action === 'alarm' ? 1.1 : action === 'flood' ? .63 : .26;
   const stressedCue = line?.words.find((word, index) =>
     chargedWords.includes(index) && time >= word.start && time < word.start + .42,
@@ -301,7 +331,7 @@ export function AccusingFingerExperience() {
 
         {stress > 0 && !showHand && !direct && <div className={styles.accusationLight}
           style={{ opacity: stress * .52 }} />}
-        {blocking === 'trial' && <Graphic file={cast.choir} className={styles.choir} style={{ transform: `translateY(${drift}%)` }} />}
+        {blocking === 'trial' && <Choir time={time} cell={cell} motion={motion} />}
         {(action === 'reveal' || blocking === 'glass') && <div className={styles.spotlight}
           style={{ opacity: reveal * (blocking === 'glass' ? .23 : .47) }} />}
 
