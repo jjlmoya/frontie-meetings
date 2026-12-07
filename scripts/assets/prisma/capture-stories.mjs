@@ -3,7 +3,10 @@ import { mkdir } from 'node:fs/promises';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PRISMA_PLAYWRIGHT ?? 'playwright');
-const origin = process.env.PRISMA_STORYBOOK ?? 'https://storybook.example.invalid';
+const origin = process.env.PRISMA_STORYBOOK;
+if (!origin) {
+  throw new Error('Set PRISMA_STORYBOOK in your local environment before capturing stories.');
+}
 const output = new URL('../../../public/assets/prisma/', import.meta.url);
 
 const target = '#storybook-root > div > *';
