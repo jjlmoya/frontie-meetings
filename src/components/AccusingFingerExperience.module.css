@@ -366,9 +366,10 @@
 .picture[data-barrage='true'] {
   --frontie-width: min(34cqw, 49cqh);
   --developer-width: min(25cqw, 37cqh);
+  --developer-inset: 3cqw;
   --throw-x: calc(3cqw + .705 * var(--frontie-width));
   --throw-y: calc(88cqh - .88 * var(--frontie-width));
-  --hit-x: calc(97cqw - .445 * var(--developer-width));
+  --hit-x: calc(100cqw - var(--developer-inset) - .445 * var(--developer-width));
   --hit-y: calc(88cqh - 1.25 * var(--developer-width));
 }
 .picture[data-barrage='true'] .frontie {
@@ -377,7 +378,7 @@
   width: var(--frontie-width);
 }
 .picture[data-barrage='true'] .developer {
-  right: 3%;
+  right: var(--developer-inset);
   bottom: 12%;
   width: var(--developer-width);
   height: calc(var(--developer-width) * 1.5);
@@ -393,7 +394,7 @@
   pointer-events: none;
 }
 .picture[data-barrage='true'][data-hit='true'] {
-  --hit-x: calc(97cqw - .30 * var(--developer-width));
+  --hit-x: calc(100cqw - var(--developer-inset) - .30 * var(--developer-width));
   --hit-y: calc(88cqh - 1.26 * var(--developer-width));
 }
 
@@ -433,3 +434,25 @@
   pointer-events: none;
 }
 .hand.sentencingHand { z-index: 1; }
+
+.paperAvalanche {
+  position: absolute;
+  z-index: 7;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.picture .developer.buried {
+  right: 3%;
+  bottom: 11%;
+  top: auto;
+  width: min(45cqw, 63cqh);
+}
+.picture .developer.tangled {
+  right: 9%;
+  top: auto;
+  bottom: 11%;
+  width: min(26cqw, 37cqh);
+}
+
+.picture[data-volley='true'] { --developer-inset: 15cqw; }
