@@ -1,0 +1,155 @@
+{
+  "lines": [
+    {
+      "text": "You broke upstream. Look me in the eye.",
+      "speaker": "frontie",
+      "section": "verse-1"
+    },
+    {
+      "text": "Master of the Shell follows your commit,",
+      "speaker": "frontie",
+      "section": "verse-1"
+    },
+    {
+      "text": "finds its author. There you are.",
+      "speaker": "frontie",
+      "section": "verse-1"
+    },
+    {
+      "text": "Frontie points the light at you.",
+      "speaker": "frontie",
+      "section": "verse-1"
+    },
+    {
+      "text": "The Accusing Finger points at you.",
+      "speaker": "frontie",
+      "section": "chorus"
+    },
+    {
+      "text": "Your commit. Your mess. Your excuses too.",
+      "speaker": "frontie",
+      "section": "chorus"
+    },
+    {
+      "text": "You broke upstream, then begged for applause.",
+      "speaker": "frontie",
+      "section": "chorus"
+    },
+    {
+      "text": "Frontie calls your bluff; the whole room knows.",
+      "speaker": "frontie",
+      "section": "chorus"
+    },
+    {
+      "text": "You reran that flaky test till it turned green;",
+      "speaker": "frontie",
+      "section": "verse-2"
+    },
+    {
+      "text": "called reruns proof. What a magic trick.",
+      "speaker": "frontie",
+      "section": "verse-2",
+      "motif": "rerun"
+    },
+    {
+      "text": "Your PR screamed urgent; its title said tiny;",
+      "speaker": "frontie",
+      "section": "verse-2",
+      "motif": "tiny-pr"
+    },
+    {
+      "text": "the diff ate review; you merged it blindly.",
+      "speaker": "frontie",
+      "section": "verse-2",
+      "motif": "tiny-pr"
+    },
+    {
+      "text": "You “fixed” the conflict: one whole side gone;",
+      "speaker": "frontie",
+      "section": "verse-2",
+      "motif": "conflict"
+    },
+    {
+      "text": "called it resolved while the logic went wrong.",
+      "speaker": "frontie",
+      "section": "verse-2",
+      "motif": "conflict"
+    },
+    {
+      "text": "CI stayed red; you checked every box.",
+      "speaker": "frontie",
+      "section": "verse-2",
+      "motif": "red-ci"
+    },
+    {
+      "text": "You didn't fix the gate—you picked the locks.",
+      "speaker": "frontie",
+      "section": "verse-2",
+      "motif": "red-ci"
+    },
+    {
+      "text": "Your feature flag's a curtain; the fire burns through.",
+      "speaker": "frontie",
+      "section": "verse-2",
+      "motif": "flag"
+    },
+    {
+      "text": "Your workaround's tape; the fault stays yours.",
+      "speaker": "frontie",
+      "section": "verse-2",
+      "motif": "flag"
+    },
+    {
+      "text": "You squashed the commits and called it cleanup;",
+      "speaker": "frontie",
+      "section": "verse-2",
+      "motif": "cleanup"
+    },
+    {
+      "text": "merged before review, then blamed the crew.",
+      "speaker": "frontie",
+      "section": "verse-2",
+      "motif": "cleanup"
+    },
+    {
+      "text": "You can blame every test, every queue.",
+      "speaker": "frontie",
+      "section": "bridge"
+    },
+    {
+      "text": "The commit puts the spotlight back on you.",
+      "speaker": "frontie",
+      "section": "bridge"
+    },
+    {
+      "text": "Frontie keeps pointing; nowhere to hide.",
+      "speaker": "frontie",
+      "section": "bridge"
+    },
+    {
+      "text": "You wanted the stage. Now stand in the light.",
+      "speaker": "frontie",
+      "section": "bridge"
+    },
+    {
+      "text": "The Accusing Finger points at you.",
+      "speaker": "frontie",
+      "section": "final-refrain"
+    },
+    {
+      "text": "The commit puts your name under the lights.",
+      "speaker": "frontie",
+      "section": "final-refrain"
+    },
+    {
+      "text": "You broke upstream, then blamed the crew.",
+      "speaker": "frontie",
+      "section": "final-refrain"
+    },
+    {
+      "text": "Frontie holds up the mirror: your name's right there.",
+      "speaker": "frontie",
+      "section": "final-refrain"
+    }
+  ]
+}

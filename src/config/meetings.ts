@@ -5,6 +5,20 @@ import { DUEL_AUDIO, DUEL_TITLE } from '@/data/duel';
 
 export const MEETINGS_CONFIG: readonly MeetingConfig[] = [
   {
+    id: 'accusing-finger',
+    name: 'The Accusing Finger',
+    type: 'creative',
+    schedule: [],
+    assets: { audio: '/assets/accusing-finger/audio/the-accusing-finger.m4a' },
+    style: {
+      fontFamily: 'var(--font-black-ops)',
+      fallbackFont: 'Impact, sans-serif',
+      primaryColor: '#f4c27a',
+      backgroundColor: '#120d18',
+      textAnimation: 'funky-chaos',
+    },
+  },
+  {
     id: 'duel',
     name: DUEL_TITLE,
     type: 'creative',

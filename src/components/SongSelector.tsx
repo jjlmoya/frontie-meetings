@@ -5,6 +5,7 @@ import { MEETINGS_CONFIG } from '@/config/meetings';
 import styles from './SongSelector.module.css';
 
 const titleFontById: Record<string, string> = {
+  'accusing-finger': 'var(--font-black-ops)',
   jazz: 'Didot, Bodoni MT, Georgia, serif',
   medieval: 'var(--font-righteous)',
   campfire: 'Georgia, serif',
@@ -25,6 +26,7 @@ const titleFontById: Record<string, string> = {
 };
 
 const coverById: Record<string, string> = {
+  'accusing-finger': '/assets/covers-art/the-accusing-finger.webp',
   duel: '/assets/covers-art/duel-banner.webp',
   prisma: '/assets/covers-art/prisma-home-banner.webp',
   jazz: '/assets/jazz/layers/jazz-banner.webp',

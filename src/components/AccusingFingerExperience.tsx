@@ -1,0 +1,332 @@
+'use client';
+
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import lyricData from '../../public/assets/accusing-finger/lyrics.json';
+import vocalCues from '../../public/assets/accusing-finger/vocal-cues.json';
+import { art, clamp, ease, edit, plates, ramp } from './accusingFingerCut';
+import styles from './AccusingFingerExperience.module.css';
+import { barrageAt } from './commitBarrages';
+
+const audioUrl = '/assets/accusing-finger/audio/the-accusing-finger.m4a';
+const cast = {
+  point: 'frontie-accuser.webp',
+  pointOpen: 'frontie-point-open.webp',
+  spell: 'frontie-conjure.webp',
+  spellClosed: 'frontie-spell-closed.webp',
+  thrower: 'frontie-throw.webp',
+  throwerOpen: 'frontie-throw-open.webp',
+  lunge: 'frontie-lunge.webp',
+  closed: 'frontie-lunge-closed.webp',
+  sitting: 'anonymous-human.webp',
+  recoil: 'developer-recoil.webp',
+  caught: 'developer-evidence.webp',
+  hit: 'developer-paper-hit.webp',
+  smug: 'developer-smug.webp',
+  hide: 'developer-hide.webp',
+  defeated: 'developer-defeated.webp',
+  flight: 'developer-flight.webp',
+  stride: 'developer-stride.webp',
+  falling: 'developer-falling.webp',
+  back: 'developer-back.webp',
+  reflection: 'developer-reflection.webp',
+  choir: 'human-choir.webp',
+  finger: 'accusing-finger.webp',
+  curtain: 'burning-curtain.webp',
+  diff: 'flying-diff.webp',
+  console: 'orchestra-console.webp',
+  directClosed: 'shot-look-closed.webp',
+};
+const media = [...Object.values(plates), ...Object.values(cast)];
+
+// Each accent belongs to an existing sung word. Use the same beat for the
+// subtitle, Frontie's gesture and the accused developer's reaction.
+const charges: Record<number, readonly number[]> = {
+  0: [1, 2, 3, 7], 2: [2, 3], 4: [2, 3], 5: [1, 3, 5], 6: [1, 4], 7: [3],
+  8: [1, 3, 8], 9: [2], 10: [3, 7], 11: [1, 5, 7], 12: [1, 7], 13: [2, 7],
+  14: [2, 5], 15: [5, 7], 16: [4, 6], 17: [2, 6], 18: [1, 7], 19: [0, 4],
+  21: [4, 7], 22: [2, 5], 23: [5, 8], 24: [2, 3], 25: [4], 26: [1, 4], 27: [4, 6, 8],
+};
+
+// Precompute the hysteresis against the lead vocal clock so seeking to any
+// frame gives the same mouth cel as continuous playback.
+const vocal = vocalCues.tracks.vocal;
+const articulation = vocal.map((amplitude, index) => {
+  const peak = Math.max(amplitude, (vocal[index - 1] ?? 0) * .85, (vocal[index - 2] ?? 0) * .64);
+  return peak >= .15 ? 2 : peak >= .075 ? 1 : 0;
+});
+const mouthCels: Record<string, { file: string; mask: string; inverted?: boolean }> = {
+  [cast.thrower]: { file: cast.throwerOpen, mask: 'ellipse(2.35% 1.65% at 40.55% 32.4%)' },
+  [cast.lunge]: { file: cast.closed, mask: 'ellipse(3.3% 2.45% at 62.15% 32.5%)', inverted: true },
+  [cast.point]: { file: cast.pointOpen, mask: 'ellipse(2.45% 1.55% at 51.1% 29.5%)' },
+  [cast.spell]: { file: cast.spellClosed, mask: 'polygon(44% 26%, 53% 24.9%, 56.9% 24%, 56% 27.1%, 54% 30%, 52% 32.6%, 48.5% 32.9%, 46% 30.3%)', inverted: true },
+};
+
+function clock(seconds: number) {
+  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+}
+
+function Graphic({ file, className, style }: { file: string; className: string; style?: CSSProperties }) {
+  // Native images keep the preloaded WebP URL identical to the layer URL.
+  /* eslint-disable-next-line @next/next/no-img-element */
+  return <img src={art + file} alt="" draggable={false} className={className} style={style} />;
+}
+
+export function AccusingFingerExperience() {
+  const audio = useRef<HTMLAudioElement>(null);
+  const started = useRef(false);
+  const [time, setTime] = useState(0);
+  const [duration, setDuration] = useState(lyricData.duration);
+  const [playing, setPlaying] = useState(false);
+  const [volume, setVolume] = useState(.78);
+  const [error, setError] = useState(false);
+  const [motion, setMotion] = useState(true);
+
+  useEffect(() => {
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setMotion(!preference.matches);
+    update();
+    preference.addEventListener('change', update);
+    for (const file of media) {
+      const preload = new window.Image();
+      preload.src = art + file;
+    }
+    const player = audio.current;
+    if (player) {
+      player.volume = .78;
+      void player.play().catch(() => {});
+    }
+    return () => preference.removeEventListener('change', update);
+  }, []);
+
+  useEffect(() => {
+    if (!playing) return;
+    let frame: number;
+    const sync = () => {
+      if (audio.current) setTime(audio.current.currentTime);
+      frame = requestAnimationFrame(sync);
+    };
+    frame = requestAnimationFrame(sync);
+    return () => cancelAnimationFrame(frame);
+  }, [playing]);
+
+  function play() {
+    void audio.current?.play().catch(() => setError(true));
+  }
+
+  const lineIndex = lyricData.lines.findIndex((cue) => time >= cue.start && time < cue.end);
+  const line = lyricData.lines[lineIndex];
+  const chargedWords = charges[lineIndex] ?? [];
+  const activeWord = line?.words.findIndex((word) => time >= word.start && time < word.end) ?? -1;
+  let cut = edit.length - 1;
+  while (cut > 0 && edit[cut][0] > time) cut -= 1;
+  const [at, plate, blocking, action] = edit[cut];
+  const elapsed = time - at;
+  // Holds belong to the shot, independently of whether a caption is visible.
+  const actingLine = lyricData.lines.findIndex((cue) => cue.start === at);
+  const previous = edit[cut - 1]?.[1];
+  const direct = blocking === 'direct';
+  const plunge = blocking === 'plunge';
+  const wipe = motion && !direct && !plunge && previous !== 'lens' && previous && previous !== plate && elapsed < .28 ? ease(elapsed / .28) : 1;
+  const firstShove = at < 24;
+  const contact = firstShove && action === 'shove' ? lyricData.lines[5].words[3].start - at
+    : at >= 102 && action === 'shove' ? lyricData.lines[24].words[3].start - at : 1.5;
+  const showHand = action === 'summon' || action === 'shove';
+  const push = action === 'shove' && elapsed >= contact;
+  const launch = push && motion ? ease((elapsed - contact) / .86) : 0;
+  const travel = motion ? ramp(elapsed, contact - .6, contact) ** 1.7 : 1;
+  const chased = blocking === 'chase' && motion && action === 'shove';
+  const brace = chased ? Math.sin(Math.PI * ramp(elapsed, contact - .65, contact)) : 0;
+  const drift = blocking === 'trial' && motion ? Math.sin(elapsed * 1.4) * .55 : 0;
+  const accusation = action === 'tear' ? 2.67 : action === 'alarm' ? 1.1 : action === 'flood' ? .63 : .26;
+  const stressedCue = line?.words.find((word, index) =>
+    chargedWords.includes(index) && time >= word.start && time < word.start + .42,
+  );
+  const stress = motion && stressedCue ? Math.sin(Math.PI * ramp(time, stressedCue.start, stressedCue.start + .42)) : 0;
+  const accent = motion ? Math.max(stress, Math.sin(Math.PI * ramp(elapsed, accusation, accusation + .44))) : 0;
+  const pointing = blocking === 'press' || blocking === 'chase' || blocking === 'trial';
+  const recoil = action === 'shove' || blocking === 'glass' ? 0 : Math.max(stress, pointing ? accent : 0);
+  const flagBurn = motion ? ease((time - lyricData.lines[16].words[7].start) / .81) : .35;
+  const depart = push && motion ? ease((elapsed - contact) / .85) : 0;
+  const conjure = motion ? ease((elapsed - .18) / 1.05) : 1;
+  const reveal = action === 'reveal' && motion ? ease(elapsed / .85) : 1;
+  const barrage = barrageAt(actingLine, time, motion);
+  const frontie = barrage ? cast.thrower : action === 'summon' || blocking === 'cast' ? cast.spell
+    : blocking === 'face' || blocking === 'press' || blocking === 'glass' ? cast.lunge : cast.point;
+  const hiddenHuman = blocking === 'face' || blocking === 'solo';
+  const blackout = motion ? ramp(time, 118.85, duration - .12) * .99 : 0;
+  const opener = motion && started.current ? 1 - ramp(time, 0, .32) : 0;
+  const greenCue = lyricData.lines[8].words[8];
+  const green = action === 'rerun' && time >= greenCue.start && (time < greenCue.end || (actingLine === 9 && elapsed > 1.6 && elapsed < 1.86));
+  const red = action === 'alarm' || (action === 'rerun' && !green);
+  const paper = action === 'flood' || action === 'tear' || action === 'squash';
+  const vocalFrame = Math.floor(time * vocalCues.sampleRateHz);
+  const voice = line ? vocal[vocalFrame] ?? 0 : 0;
+  const level = line && motion ? articulation[vocalFrame] ?? 0 : 0;
+  const mouth = mouthCels[frontie];
+  const mouthOpacity = mouth?.inverted ? [1, .68, 0][level] : [0, .6, 1][level];
+  const escape = action === 'escape' && motion ? ramp(time, at, edit[cut + 1][0]) : .55;
+  const stride = motion ? Math.floor(elapsed / .135) % 2 : 0;
+  const drop = motion ? ramp(elapsed, .16, 1.23) ** 2 : .58;
+  const descent = motion ? ramp(elapsed, 0, 2.85) : .6;
+  const runnerStyle = {
+    left: `${8 + escape * 56}%`,
+    transform: `translateY(${motion ? -Math.abs(Math.sin(elapsed / .135 * Math.PI)) * 6 : 0}%) rotate(${stride ? 2 : -1}deg)`,
+  };
+  let developer: string = cast.sitting;
+  if (blocking === 'glass') developer = cast.back;
+  else if (action === 'escape') developer = stride ? cast.stride : cast.flight;
+  else if (actingLine < 0 && plate === 'mirror') developer = cast.defeated;
+  else if (barrage?.contact) developer = cast.hit;
+  else if (barrage || (actingLine >= 11 && actingLine <= 13)) developer = cast.caught;
+  else if (actingLine >= 2 && actingLine <= 4) developer = cast.smug;
+  else if (blocking === 'chase') developer = cast.recoil;
+  else if ((actingLine >= 14 && actingLine <= 22) || actingLine === 9) developer = cast.hide;
+  else if (actingLine >= 23) developer = cast.defeated;
+  const shock = barrage?.jolt ?? 0;
+
+  return (
+    <main className={styles.experience}
+      onPointerDown={(event) => {
+        if (!started.current && !(event.target as HTMLElement).closest('button,input,label')) play();
+      }}>
+      <audio ref={audio} src={audioUrl} preload="auto" loop
+        onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
+        onSeeked={(event) => setTime(event.currentTarget.currentTime)}
+        onPause={(event) => { setTime(event.currentTarget.currentTime); setPlaying(false); }}
+        onPlay={() => { started.current = true; setPlaying(true); setError(false); }}
+        onError={() => setError(true)} />
+
+      <div className={styles.picture} data-blocking={blocking} data-plate={plate} data-cut={cut} data-barrage={Boolean(barrage)} data-hit={Boolean(barrage?.contact)} aria-hidden="true">
+        {direct ? (
+          <div className={styles.directPlate} style={{
+            transform: `translate(-50%, -50%) scale(${motion && plate === 'lens' ? 1 + .025 * ease(elapsed / .13) : 1})`,
+          }}>
+            <Graphic file={plates[plate]} className={styles.directCel} />
+            <Graphic file={cast.directClosed} className={styles.directCel} style={{
+              opacity: [1, .6, 0][level],
+              clipPath: 'ellipse(1.7% 3.2% at 49.2% 52.15%)',
+            }} />
+          </div>
+        ) : <Graphic file={plates[plate]} className={styles.plate} />}
+        {wipe < 1 && previous && <Graphic file={plates[previous]} className={`${styles.plate} ${styles.previous}`}
+          style={{ clipPath: `polygon(${wipe * 115 - 15}% 0,100% 0,100% 100%,${wipe * 115}% 100%)` }} />}
+
+        {action === 'trace' && <div className={styles.ribbon} style={{
+          clipPath: `inset(0 ${100 * (1 - (motion ? ease(elapsed / 1.6) : 1))}% 0 0)`,
+        }} />}
+        {(action === 'rerun' || action === 'alarm') && <div className={styles.signal} data-green={green} style={{
+          opacity: green ? 1 : red && motion ? .38 + .47 * Math.abs(Math.sin(elapsed * 5)) : .73,
+        }} />}
+        {action === 'flag' && <Graphic file={cast.curtain} className={styles.flag} style={{
+          transform: `translate(${-35 * flagBurn}%, ${-104 * flagBurn}%) rotate(${-17 * flagBurn}deg)`,
+        }} />}
+        {paper && <div className={styles.paperStorm}>{Array.from({ length: 10 }, (_, index) => {
+          const phase = motion ? (elapsed * (.27 + index * .014) + index * .18) % 1 : (index + 1) / 12;
+          const crush = action === 'squash' && motion ? ease((elapsed - .3) / .8) : 0;
+          const split = action === 'tear' && motion ? ease((elapsed - 1.95) / .55) * (index < 5 ? -1 : 1) : 0;
+          return <Graphic key={index} file={cast.diff} className={styles.sheet} style={{
+            left: `${22 + (phase * 68 + index * 6) % 67 + split * 18}%`,
+            top: `${12 + (index * 19) % 55 + phase * 19 + crush * 15}%`,
+            transform: `rotate(${(phase - .5) * 90 + index * 21}deg) scaleY(${1 - crush * .88})`,
+            opacity: Math.sin(phase * Math.PI) * .85,
+          }} />;
+        })}</div>}
+
+        {stress > 0 && !showHand && !direct && <div className={styles.accusationLight}
+          style={{ opacity: stress * .52 }} />}
+        {blocking === 'trial' && <Graphic file={cast.choir} className={styles.choir} style={{ transform: `translateY(${drift}%)` }} />}
+        {(action === 'reveal' || blocking === 'glass') && <div className={styles.spotlight}
+          style={{ opacity: reveal * (blocking === 'glass' ? .23 : .47) }} />}
+
+        {!hiddenHuman && !direct && !plunge && <Graphic file={developer}
+          className={`${styles.developer} ${action === 'escape' ? styles.runner : ''}`} style={action === 'escape' ? runnerStyle : {
+            transform: `translate(${launch * 165 - brace * 3 + recoil * 5 + shock * 8}%, ${-Math.sin(launch * Math.PI) * 28 + brace * 2 + recoil * 3 - shock * 2.8}%) rotate(${launch * 32 - brace * 3 + recoil * 4 + shock * 9}deg)`,
+            opacity: 1 - ramp(launch, .85, 1),
+          }} />}
+        {blocking === 'glass' && <Graphic file={cast.reflection} className={styles.reflection} style={{
+          opacity: motion ? .18 + .6 * ease((time - lyricData.lines[27].words[4].start) / .58) : .78,
+        }} />}
+        {showHand && <Graphic file={cast.finger} className={styles.hand} style={{
+          left: action === 'summon' ? `${-51 + 72 * conjure}%` : `${-49 + 68.5 * travel + 30 * depart}%`,
+          opacity: action === 'summon' ? conjure : 1 - ramp(depart, .72, 1),
+          top: action === 'summon' ? `${49 - conjure * 21}%` : undefined,
+          transform: `rotate(${action === 'summon' ? -13 * conjure : -depart * 7}deg)`,
+        }} />}
+        {blocking !== 'reverse' && !direct && !plunge && <div className={styles.frontie} style={{
+          transform: motion ? `translateX(${barrage ? -barrage.windup * 2.9 : pointing ? accent * 3 : 0}%) rotate(${action === 'summon' ? -2 + conjure * 3 : barrage ? -barrage.windup * 5 + shock * 2 : accent * 2.4 - voice * .65}deg)` : undefined,
+        }}>
+          <Graphic file={frontie} className={styles.sprite} />
+          {mouth && <Graphic file={mouth.file} className={styles.mouthPlate}
+            style={{ opacity: mouthOpacity, clipPath: mouth.mask }} />}
+        </div>}
+        {plunge && (
+          <div className={action === 'trapdoor' ? styles.rimDrop : styles.shaftDrop}>
+            <Graphic file={cast.falling} className={styles.fallingDeveloper} style={{
+              left: action === 'trapdoor' ? `${66.5 + drop * 3.8}%` : `${53 + Math.sin(descent * Math.PI * 1.2) * 7}%`,
+              top: action === 'trapdoor' ? `${59 + drop * 38}%` : `${29 + descent * 56}%`,
+              transform: action === 'trapdoor'
+                ? `translate(-50%, -64%) rotate(${-6 + drop * 49}deg) scale(${1 - drop * .68})`
+                : `translate(-50%, -50%) rotate(${-13 + descent * 390}deg) scale(${1.12 * (1 - descent) ** 2 + .075})`,
+              opacity: action === 'trapdoor' ? 1 - ramp(drop, .75, 1) : 1 - ramp(descent, .81, .97),
+            }} />
+            {Array.from({ length: 8 }, (_, index) => {
+              const spill = motion ? ramp(elapsed, index * .07, 1.2 + index * .12) : .6;
+              const depth = spill ** 1.6;
+              return <Graphic key={index} file={cast.diff} className={styles.fallingScrap} style={{
+                left: `${(action === 'trapdoor' ? 68 : 54) + (index - 3.5) * (1 + spill * 3)}%`,
+                top: `${(action === 'trapdoor' ? 60 : 30) - Math.sin(Math.PI * spill) * 9 + depth * 32}%`,
+                transform: `translate(-50%, -50%) rotate(${index * 44 + spill * 219}deg) scale(${1 - .78 * spill})`,
+                opacity: Math.sin(Math.PI * spill) * .85,
+              }} />;
+            })}
+          </div>
+        )}
+        {barrage?.sheets.map((sheet) => (
+          <Graphic key={sheet.key} file={cast.diff} className={styles.thrownCommit} style={{
+            left: `calc((1 - ${sheet.progress}) * var(--throw-x) + ${sheet.progress} * var(--hit-x) + ${sheet.dx}cqw)`,
+            top: `calc((1 - ${sheet.progress}) * var(--throw-y) + ${sheet.progress} * var(--hit-y) + ${sheet.dy}cqh)`,
+            transform: `translate(-50%, -50%) rotate(${sheet.angle}deg) scaleX(${sheet.squash})`,
+            opacity: sheet.opacity,
+          }} />
+        ))}
+        {showHand && <div className={styles.inkStrike} style={{
+          opacity: motion ? action === 'summon' ? Math.sin(conjure * Math.PI) * .65
+            : Math.max(0, 1 - Math.abs(elapsed - contact) / .12) * .8 : 0,
+        }} />}
+        <div className={styles.blackout} style={{ opacity: Math.max(blackout, opener) }} />
+      </div>
+
+      {line && <div className={styles.subtitles} data-charge={chargedWords.includes(activeWord)}>
+        <p lang="en">{line.words.map((cue, index) => <span key={index}
+          data-charge={chargedWords.includes(index)} data-sung={index === activeWord}>{cue.text}{index < line.words.length - 1 ? ' ' : ''}</span>)}</p>
+        <p lang="es">{line.translation}</p>
+      </div>}
+
+      <div className={styles.apron}>
+        <div className={styles.console}>
+          <Graphic file={cast.console} className={styles.consoleArt} />
+          <div className={styles.transport} role="group" aria-label="Controles de reproducción">
+            <button type="button" onClick={() => audio.current?.paused ? play() : audio.current?.pause()}
+              aria-label={playing ? 'Pausar' : 'Reproducir'}>{playing ? 'Ⅱ' : '▶'}</button>
+            <output aria-hidden="true">{clock(time)}</output>
+            <input type="range" min={0} max={duration} step={.01} value={Math.min(time, duration)} aria-label="Posición"
+              aria-valuetext={clock(time)} onChange={(event) => {
+                const next = event.target.valueAsNumber;
+                if (audio.current) audio.current.currentTime = next;
+                setTime(next);
+              }} />
+            <span className={styles.duration}>{clock(duration)}</span>
+            <label><span aria-hidden="true">♫</span>
+              <input type="range" min={0} max={1} step={.01} value={volume} aria-label="Volumen" onChange={(event) => {
+                const next = clamp(event.target.valueAsNumber);
+                if (audio.current) audio.current.volume = next;
+                setVolume(next);
+              }} />
+            </label>
+          </div>
+        </div>
+      </div>
+      {error && <div className={styles.error} role="status">Pulsa reproducir para iniciar el audio.</div>}
+    </main>
+  );
+}

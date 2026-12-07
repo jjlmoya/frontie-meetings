@@ -1,5 +1,7 @@
 # Biblioteca visual de Frontie
 
+Frontie es el único gato del universo de Frontie. Sus compañeros, coros, acusados y demás personas son humanos; la cresta arcoíris es exclusiva de Frontie.
+
 Abre el [mosaico](mosaico.webp) para comparar siluetas y estilos. El [inventario completo](inventario.tsv) indica el archivo exacto, su estado, el origen y la huella SHA‑256. La edición del repositorio enlaza las imágenes que ya están versionadas e incluye copias de las que solo estaban en el archivo local. El inventario distingue los originales de las copias optimizadas y da la ruta de cada imagen desde este índice.
 
 ## Cómo elegir un Frontie para una canción nueva
