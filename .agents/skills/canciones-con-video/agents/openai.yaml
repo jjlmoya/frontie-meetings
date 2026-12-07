@@ -1,0 +1,4 @@
+interface:
+  display_name: "Canciones de Frontie con videoclip"
+  short_description: "Crea canciones en Suno y videoclips de Frontie"
+  default_prompt: "Usa $canciones-con-video para proponer una canción nueva de Frontie y su videoclip desde cero."
